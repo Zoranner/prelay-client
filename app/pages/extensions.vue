@@ -106,7 +106,10 @@ onMounted(() => {
             @update:model-value="updateSection"
           />
           <div
-            v-if="extensionUpdates > 0 || batchUpdating"
+            v-if="
+              extensionSection === 'plugin' &&
+              (extensionUpdates > 0 || batchUpdating)
+            "
             class="extension-library__update"
           >
             <Button

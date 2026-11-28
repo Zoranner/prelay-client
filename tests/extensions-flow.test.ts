@@ -95,7 +95,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(page).toContain("<ExtensionCatalogTable");
   expect(page).not.toContain("installTest");
   expect(page).not.toContain("extensions_mcp_test_package");
-  expect(page).toContain('v-if="extensionUpdates > 0 || batchUpdating"');
+  expect(page).toContain("extensionSection === 'plugin' &&");
   expect(page).toContain('@click="updateAllExtensions"');
   expect(page).toContain("updateExtensions(extensionPackages.value)");
   expect(page).toContain('"更新中..." : "全部更新"');

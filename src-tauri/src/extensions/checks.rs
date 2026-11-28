@@ -43,6 +43,9 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
                     let _ = app.emit(POLICY_EVENT, &outcome);
                 }
             }
+            // 已安装的规则包跟随目录自动更新；切换只发生在用户安装其他规则时。
+            let _ =
+                crate::extensions::update_all_extensions(&home, &state, CatalogKind::Rule).await;
             for (index, kind) in CHECKED_KINDS.into_iter().enumerate() {
                 let Ok(snapshot) = list_extensions(&home, &state, kind).await else {
                     continue;
