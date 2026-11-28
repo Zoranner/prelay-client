@@ -32,6 +32,7 @@ pub enum ExtensionInstallAction {
     Partial,
     Update,
     Installed,
+    Switch,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]

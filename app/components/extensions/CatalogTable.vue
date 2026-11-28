@@ -55,6 +55,8 @@ function installAction(row: ExtensionCatalogPackage) {
     return { icon: "ph:arrow-circle-down", label: "更新" };
   const installIcon =
     row.catalogKind === "rule" ? "ph:arrow-square-in" : "ph:download-simple";
+  if (row.installAction === "switch")
+    return { icon: installIcon, label: "切换" };
   if (row.installAction === "partial")
     return { icon: installIcon, label: "补装" };
   if (row.installAction === "installed")

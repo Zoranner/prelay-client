@@ -208,13 +208,15 @@ fn rule_status(
 ) -> Result<(ExtensionInstallAction, Vec<AgentClient>), ClientError> {
     let targets = agent_rule_targets_with_clients(clients, home);
     let mut installed = Vec::new();
+    let mut switchable = false;
     let mut action = ExtensionInstallAction::Install;
     for (client, target) in targets {
         let Some(entry) = state.rule_entry(&target) else {
             continue;
         };
-        // 目标由另一个规则包管理时，本包未安装；安装会覆盖该目标。
+        // 目标已由另一个规则包占用：安装本包即接管该目标。
         if entry.package != package.name {
+            switchable = true;
             continue;
         }
         if entry.state != PluginState::Installed {
@@ -234,6 +236,8 @@ fn rule_status(
     }
     if !installed.is_empty() {
         action = ExtensionInstallAction::Installed;
+    } else if action == ExtensionInstallAction::Install && switchable {
+        action = ExtensionInstallAction::Switch;
     }
     Ok((action, installed))
 }
@@ -305,7 +309,7 @@ mod tests {
     }
 
     #[test]
-    fn another_rule_package_is_not_installed_or_partial() {
+    fn another_rule_package_offers_a_switch() {
         let directory = tempdir().unwrap();
         let home = directory.path();
         let target = home.join(".codex").join("AGENTS.md");
@@ -328,7 +332,7 @@ mod tests {
 
         let (action, installed) =
             rule_status(home, &state, &clients, &rule_package("beta")).unwrap();
-        assert_eq!(action, ExtensionInstallAction::Install);
+        assert_eq!(action, ExtensionInstallAction::Switch);
         assert!(installed.is_empty());
 
         let (action, installed) =

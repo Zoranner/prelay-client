@@ -146,14 +146,12 @@ fn install_rule_bundle(
     for target in agent_rule_targets(clients, home) {
         let key = normalize_path(&target);
         let previous = rules_state.targets.get(&key).cloned();
-        match ownership::rule_owner(state, &bundle.name, &target) {
-            Owner::Owned => {}
-            Owner::Other(name) => return Err(ownership::owned_elsewhere(name)),
-            Owner::None => {
-                if target.exists() && !overwrite {
-                    return Err(ownership::unmanaged_exists());
-                }
-            }
+        // 规则目标同一时间只生效一套规则：安装另一个规则包即接管该目标。
+        if ownership::rule_owner(state, &bundle.name, &target) == Owner::None
+            && target.exists()
+            && !overwrite
+        {
+            return Err(ownership::unmanaged_exists());
         }
         let (content, planned) = rules::plan_rule(
             &bundle.name,

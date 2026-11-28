@@ -306,7 +306,7 @@ export interface AgentClientStatus {
 export type ExtensionArtifactKind = "rule" | "mcp" | "skill" | "hook";
 export type ExtensionCatalogKind = "rule" | "plugin";
 export type ExtensionInstallAction =
-  "install" | "partial" | "update" | "installed";
+  "install" | "partial" | "update" | "installed" | "switch";
 export type ExtensionPolicy = "normal" | "required" | "deprecated";
 
 export interface ExtensionArtifactSummary {

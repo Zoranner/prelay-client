@@ -35,7 +35,7 @@ fn refuses_to_replace_an_unmanaged_rule_without_overwrite() {
 }
 
 #[test]
-fn refuses_to_take_over_another_rule_package_even_with_overwrite() {
+fn takes_over_another_rule_package() {
     let directory = tempdir().unwrap();
     let home = directory.path();
     let target = home.join(".codex").join("AGENTS.md");
@@ -55,12 +55,11 @@ fn refuses_to_take_over_another_rule_package_even_with_overwrite() {
     );
     install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
 
-    let error = install_prepared_bundle(home, &second, &[AgentClient::CodexCli], true).unwrap_err();
-    assert_eq!(error.code(), "local_extensions_conflict");
-    assert_eq!(fs::read_to_string(&target).unwrap(), "# First\n");
+    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "# Second\n");
 
     let state = HostState::load(home, ExtensionHost::Codex).unwrap();
     let entry = state.rule_entry(&target).expect("规则记录应指向当前规则包");
-    assert_eq!(entry.package, "development-rules");
+    assert_eq!(entry.package, "personal-rules");
     assert_eq!(entry.state, PluginState::Installed);
 }
