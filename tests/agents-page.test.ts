@@ -88,17 +88,15 @@ test("智能体刷新按钮是带图标的主操作并保留加载反馈", () =>
   );
 });
 
-test("规则编辑器独立负责输入、预览和滚动同步", () => {
-  const rulesEditor = source("components/agents/workspace/RulesEditor.vue");
+test("规则区只渲染预览，不再提供编辑入口", () => {
+  const rulesPreview = source("components/agents/workspace/RulesPreview.vue");
 
-  expect(rulesEditor).toContain("defineModel<string>");
-  expect(rulesEditor).toContain("Textarea");
-  expect(rulesEditor).toContain("MarkdownViewer");
-  expect(rulesEditor).toContain("syncRulesScroll");
-  expect(rulesEditor).toContain("onBeforeUnmount");
-  expect(rulesEditor).toContain("agent-rules__editor");
-  expect(rulesEditor).toContain("agent-rules__preview");
-  expect(rulesEditor).not.toContain("padding: 0 0 var(--spacing-lg);");
+  expect(rulesPreview).toContain("defineProps<{ content: string }>");
+  expect(rulesPreview).toContain("MarkdownViewer");
+  expect(rulesPreview).not.toContain("Textarea");
+  expect(rulesPreview).not.toContain("defineModel");
+  expect(rulesPreview).not.toContain("syncRulesScroll");
+  expect(rulesPreview).not.toContain("agent-rules__editor");
   expect(source("components/agents/workspace/Content.vue")).not.toContain(
     "padding-top: var(--spacing-md);",
   );

@@ -65,10 +65,3 @@ export function clientSupportsSettings(client: AgentClient) {
     (definition) => definition.client === client && definition.configurable,
   );
 }
-
-export function clientSupportsRules(client: AgentClient) {
-  return agentClientDefinitions.some(
-    (definition) =>
-      definition.client === client && definition.sections.includes("rules"),
-  );
-}

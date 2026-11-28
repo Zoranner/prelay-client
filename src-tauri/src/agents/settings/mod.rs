@@ -171,10 +171,11 @@ pub fn save_user_settings(
     let _lock = host_state::lock(home, host).map_err(|error| error.message)?;
     host_state::ensure_migrated_locked(home).map_err(|error| error.message)?;
     let targets = agent_rule_targets(&[client], home);
-    let rules = settings_rules(settings);
-    let rules_changed = targets
-        .iter()
-        .any(|target| fs::read_to_string(target).unwrap_or_default() != rules);
+    let rules_changed = settings_rules(settings).is_some_and(|rules| {
+        targets
+            .iter()
+            .any(|target| fs::read_to_string(target).unwrap_or_default() != rules)
+    });
     let changed = match (settings, connection) {
         (AgentSettings::CodexCli(settings), None) => {
             codex::save_codex_settings(home, settings, None)
@@ -220,9 +221,9 @@ impl AgentSettings {
     }
 }
 
-fn settings_rules(settings: &AgentSettings) -> &str {
+fn settings_rules(settings: &AgentSettings) -> Option<&str> {
     match settings {
-        AgentSettings::CodexCli(settings) => settings.rules.as_deref().unwrap_or_default(),
-        AgentSettings::ChatGpt(settings) => settings.0.rules.as_deref().unwrap_or_default(),
+        AgentSettings::CodexCli(settings) => settings.rules.as_deref(),
+        AgentSettings::ChatGpt(settings) => settings.0.rules.as_deref(),
     }
 }

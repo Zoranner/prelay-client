@@ -65,6 +65,15 @@ describe("reasoning effort adapter", () => {
     );
   });
 
+  test("omits the rules text from the settings payload", () => {
+    const configuration = createAgentConfiguration();
+    configuration.codexCli.rules = "# Managed\n";
+
+    expect(codexSettingsPayload(configuration.codexCli)).not.toHaveProperty(
+      "rules",
+    );
+  });
+
   test("preserves an explicit max reasoning override in the payload", () => {
     const configuration = createAgentConfiguration();
     configuration.codexCli.reasoningEffort = "max";

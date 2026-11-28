@@ -95,10 +95,9 @@ pub(super) fn save_codex_settings(
             }
         }
     }
-    changed |= write_text_if_changed(
-        &home.join(".codex").join("AGENTS.md"),
-        settings.rules.as_deref().unwrap_or_default().as_bytes(),
-    )?;
+    if let Some(rules) = settings.rules.as_deref() {
+        changed |= write_text_if_changed(&home.join(".codex").join("AGENTS.md"), rules.as_bytes())?;
+    }
     Ok(changed)
 }
 

@@ -53,22 +53,9 @@ const {
   save: saveAgentSettings,
   showSettings,
 } = agentSettings;
-const agentRules = useAgentRules({
-  configuration: agentConfiguration,
-  reloadSettings: workspace.reloadSettings,
-  save: (request) => invokeLocalCommand("agent_settings_save", request),
-});
-useAgentRulesHydration({
-  activeClient,
-  settings: cachedAgentSettings,
-  hydrate: agentRules.hydrate,
-});
-const activeRules = computed({
-  get: () => agentRules.draft[activeClient.value],
-  set: (rules: string) => {
-    agentRules.draft[activeClient.value] = rules;
-  },
-});
+const activeRules = computed(
+  () => agentConfiguration[activeClient.value].rules,
+);
 const itemActions = useAgentItemActions({
   client: activeClient,
   refreshClient: workspace.refreshClient,
@@ -78,7 +65,6 @@ const itemActions = useAgentItemActions({
 const workspaceExit = useWorkspaceExitGuard();
 type ExitRegistration = ReturnType<typeof workspaceExit.register>;
 let settingsExitRegistration: ExitRegistration | undefined;
-let rulesExitRegistration: ExitRegistration | undefined;
 
 async function selectClient(client: AgentClient) {
   if (showSettings.value && settingsExitRegistration) {
@@ -86,7 +72,6 @@ async function selectClient(client: AgentClient) {
     if (!canSwitch) return;
   }
   activateClient(client);
-  agentRules.pause();
 }
 
 function requestCloseSettings() {
@@ -115,15 +100,6 @@ function refreshAgentClients() {
 }
 
 onMounted(() => {
-  rulesExitRegistration = workspaceExit.register({
-    close: agentRules.discard,
-    state: () =>
-      agentRules.saving.value
-        ? "blocked"
-        : agentRules.dirty.value
-          ? "discard"
-          : "allow",
-  });
   void loadAgentPage();
 });
 
@@ -141,9 +117,7 @@ watch(showSettings, (visible) => {
 });
 
 onBeforeUnmount(() => {
-  agentRules.stop();
   settingsExitRegistration?.unregister();
-  rulesExitRegistration?.unregister();
 });
 </script>
 
@@ -172,7 +146,7 @@ onBeforeUnmount(() => {
         />
         <AgentClientContent
           v-model:active-section="activeSection"
-          v-model:rules="activeRules"
+          :rules="activeRules"
           :client-content-loading="isAgentContentLoading(activeClient)"
           :client-installed="activeClientDetected"
           :client-statuses-loaded="clientStatusesLoaded"

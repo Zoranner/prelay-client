@@ -20,7 +20,7 @@ test("智能体工作区按客户端状态、内容与设置职责分层", () =>
   const content = source("components/agents/workspace/Content.vue");
   const extensionsPage = source("pages/extensions.vue");
   const settings = source("composables/agent/settings.ts");
-  const rules = source("composables/agent/rules.ts");
+  const rulesPreview = source("components/agents/workspace/RulesPreview.vue");
 
   expect(app).toContain("void agentWorkspace.refreshClientStatuses()");
   expect(page).toContain("useAgentWorkspace");
@@ -60,7 +60,7 @@ test("智能体工作区按客户端状态、内容与设置职责分层", () =>
   expect(content).toContain('text="正在检测智能体安装状态..."');
   expect(content).toContain('text="正在读取智能体设置..."');
   expect(content).toContain("未检测到本机安装");
-  expect(content).toContain("AgentRulesEditor");
+  expect(content).toContain("AgentRulesPreview");
   expect(content).toContain("AgentPluginList");
   expect(content).toContain("AgentMcpList");
   expect(content).toContain("AgentSkillList");
@@ -85,14 +85,10 @@ test("智能体工作区按客户端状态、内容与设置职责分层", () =>
     "endpoint.models.map(({ model_name, upstream_model })",
   );
   expect(settings).toContain("copyAgentClientSettings(configuration, draft");
-  expect(rules).toContain(
-    "function replace(client: AgentClient, rules: string)",
-  );
-  expect(rules).toContain("draft[client] = rules");
-  expect(rules).toContain("saving.value = true");
-  expect(rules).toContain("saving.value = false");
+  expect(rulesPreview).toContain("MarkdownViewer");
+  expect(rulesPreview).not.toContain("Textarea");
+  expect(page).not.toContain("agentRules");
   expect(page).toContain("workspaceExit.register");
-  expect(page).toContain("agentRules.saving.value");
 });
 
 test("智能体本地操作不复用管理服务命令状态", () => {

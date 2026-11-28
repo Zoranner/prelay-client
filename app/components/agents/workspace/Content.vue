@@ -7,15 +7,15 @@ import type { AgentSection, AgentSectionOption } from "~/utils/agent/client";
 import AgentHookList from "~/components/agents/workspace/items/HookList.vue";
 import AgentMcpList from "~/components/agents/workspace/items/McpList.vue";
 import AgentPluginList from "~/components/agents/workspace/items/PluginList.vue";
-import AgentRulesEditor from "~/components/agents/workspace/RulesEditor.vue";
+import AgentRulesPreview from "~/components/agents/workspace/RulesPreview.vue";
 import AgentSkillList from "~/components/agents/workspace/items/SkillList.vue";
 import WorkspaceLayout from "~/components/shell/layout/WorkspaceLayout.vue";
 
 const activeSection = defineModel<AgentSection>("activeSection", {
   required: true,
 });
-const rules = defineModel<string>("rules", { required: true });
 const props = defineProps<{
+  rules: string;
   clientContentLoading: boolean;
   clientInstalled: boolean;
   clientStatusesLoaded: boolean;
@@ -76,7 +76,7 @@ function updateActiveSection(value: string | number | boolean | null) {
         </Button>
       </div>
     </template>
-    <AgentRulesEditor v-if="activeSection === 'rules'" v-model="rules" />
+    <AgentRulesPreview v-if="activeSection === 'rules'" :content="rules" />
     <AgentPluginList
       v-else-if="activeSection === 'plugin'"
       :items="sectionItems"

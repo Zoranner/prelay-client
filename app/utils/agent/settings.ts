@@ -100,7 +100,7 @@ export function copyAgentClientSettings(
 export function codexSettingsPayload(
   settings: CodexSettingsDraft | ChatGptSettingsDraft,
 ) {
-  const { reasoningEffort, ...payload } = settings;
+  const { reasoningEffort, rules, ...payload } = settings;
 
   if (reasoningEffort.trim() !== "") {
     return {
