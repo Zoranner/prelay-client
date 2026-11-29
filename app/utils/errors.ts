@@ -22,7 +22,7 @@ const errorMessages: Record<string, string> = {
   provider_not_visible: "该供应商对当前身份不可见。",
   provider_not_usable: "该供应商当前不可用。",
   provider_route_unavailable: "该接入点没有可用的上游路由。",
-  provider_upstream_unavailable: "无法连接该供应商的上游服务。",
+  provider_upstream_unavailable: "该供应商的上游服务不可用。",
   provider_model_retired: "供应商已下架部分模型，请先移除后再保存。",
   provider_type_unsupported: "该供应商类型已不可用，无法新建或编辑。",
   endpoint_model_duplicate:
@@ -33,6 +33,7 @@ const errorMessages: Record<string, string> = {
   not_found: "请求的对象不存在。",
   validation_failed: "请求内容不合法。",
   internal: "服务端发生内部错误。",
+  service_unavailable: "管理服务暂时不可用。",
   forbidden: "当前身份没有执行该操作的权限。",
   rate_limited: "请求过于频繁，请稍后重试。",
   server_error: "管理服务暂时不可用。",
@@ -66,6 +67,7 @@ const errorMessages: Record<string, string> = {
  * 活动记录的稳定错误码到文案。
  *
  * 活动记录的错误码是独立码空间，只在活动详情里展示；
+ * 码表由 `prelay-protocol` 的 `ActivityErrorCode` 维护。
  * 原始 `error_message` 作为诊断信息单独呈现。
  */
 const activityErrorMessages: Record<string, string> = {
@@ -80,7 +82,6 @@ const activityErrorMessages: Record<string, string> = {
   downstream_disconnect: "客户端在响应完成前断开。",
   activity_rollout_incomplete: "活动记录未完整写入。",
   activity_interrupted: "服务重启导致活动记录中断。",
-  shared_quota_exhausted: "共享额度不足。",
 };
 
 const httpStatusExplanations: Record<string, string> = {
@@ -89,7 +90,12 @@ const httpStatusExplanations: Record<string, string> = {
   "403": "拒绝了当前身份的访问",
   "404": "未找到请求的管理接口",
   "405": "不支持本次请求使用的方法",
+  "413": "拒绝了过大的请求内容",
+  "422": "拒绝了无法处理的请求内容",
+  "429": "限制了请求频率",
   "500": "发生内部错误",
+  "502": "收到了上游服务的错误响应",
+  "503": "暂时不可用",
 };
 
 export function toRelayError(error: unknown): RelayError {
@@ -121,7 +127,10 @@ function legacyCodeFromMessage(message: string): string | undefined {
   return code && errorMessages[code] ? code : undefined;
 }
 
-/** 面向用户的错误文案：已知 code 固定中文，未识别的 code 回退到原始消息。 */
+/**
+ * 面向用户的错误文案：已知 code 固定中文，服务端未知码不展示诊断。
+ * 本地 `unknown` 保留原始消息，便于定位本地命令失败。
+ */
 export function errorText(error: RelayError): string {
   const known = errorMessages[error.code];
   if (known) {
@@ -134,10 +143,14 @@ export function errorText(error: RelayError): string {
     return `管理服务${explanation}（HTTP ${statusCode}）。`;
   }
 
-  return error.message || "发生了未知错误。";
+  if (error.code === "unknown") {
+    return error.message || "发生了未知错误。";
+  }
+
+  return "操作失败，请稍后重试。";
 }
 
-/** 活动记录错误码的用户文案；未登记的码返回 null，由界面回退到原始码。 */
+/** 活动记录错误码的用户文案；未登记的码返回 null，由界面使用通用文案。 */
 export function activityErrorText(code: string | null): string | null {
   if (!code) {
     return null;

@@ -280,9 +280,7 @@ function updateLimit(value: string | number | boolean | null) {
           <dt>错误</dt>
           <dd>
             {{
-              activityErrorText(selectedError.error_code) ??
-              selectedError.error_code ??
-              "上游请求失败"
+              activityErrorText(selectedError.error_code) ?? "活动记录失败。"
             }}
           </dd>
         </div>

@@ -9,25 +9,28 @@ import {
 
 const source = (path: string) =>
   readFileSync(new URL(`../app/${path}`, import.meta.url), "utf8");
+const protocolSource = () =>
+  readFileSync(
+    new URL("../crates/protocol/src/error.rs", import.meta.url),
+    "utf8",
+  );
+
+function macroCodes(pattern: RegExp): string[] {
+  const block = pattern.exec(protocolSource())?.[1] ?? "";
+  return [...block.matchAll(/=> "([a-z0-9_]+)"/g)].map((match) => match[1]);
+}
+
+const protocolErrorCodes = () =>
+  macroCodes(/pub enum ProtocolErrorCode \{([\s\S]*?)\n\s*\}/);
+const protocolActivityErrorCodes = () =>
+  macroCodes(/pub struct ActivityErrorCode \{([\s\S]*?)\n\s*\}/);
 
 test("管理 API 错误码使用中文文案", () => {
-  for (const code of [
-    "internal",
-    "invalid_credential",
-    "not_found",
-    "validation_failed",
-    "identity_already_registered",
-    "provider_not_visible",
-    "provider_not_usable",
-    "provider_sharing_not_allowed",
-    "provider_upstream_unavailable",
-    "provider_model_retired",
-    "provider_type_unsupported",
-    "endpoint_model_duplicate",
-    "endpoint_model_not_in_provider_models",
-    "extension_catalog_unavailable",
-    "client_update_unavailable",
-  ]) {
+  const codes = protocolErrorCodes();
+
+  expect(codes.length).toBeGreaterThanOrEqual(22);
+  expect(codes).toContain("service_unavailable");
+  for (const code of codes) {
     const text = errorText({ code, message: "server diagnostic" });
 
     expect(text).not.toBe("server diagnostic");
@@ -72,10 +75,20 @@ test("客户端本地错误码使用中文文案", () => {
   }
 });
 
-test("未识别的错误码回退到原始消息", () => {
+test("未识别的错误码使用通用文案，不回显服务端诊断", () => {
   const error = { code: "code_from_a_newer_server", message: "future failure" };
 
-  expect(errorText(error)).toBe("future failure");
+  expect(errorText(error)).toBe("操作失败，请稍后重试。");
+  expect(errorText(error)).not.toContain("future failure");
+});
+
+test("供应商上游故障使用中性文案", () => {
+  expect(
+    errorText({
+      code: "provider_upstream_unavailable",
+      message: "upstream request failed: status=403 Forbidden",
+    }),
+  ).toBe("该供应商的上游服务不可用。");
 });
 
 test("已知错误码不再暴露原始诊断", () => {
@@ -114,6 +127,15 @@ test("旧版 HTTP 兜底消息仍转换为中文", () => {
   expect(errorText(error)).toBe("管理服务未找到请求的管理接口（HTTP 404）。");
 });
 
+test("旧版 HTTP 503 兜底消息说明服务不可用", () => {
+  expect(
+    errorText({
+      code: "http_status_only",
+      message: "management API returned HTTP 503 Service Unavailable",
+    }),
+  ).toBe("管理服务暂时不可用（HTTP 503）。");
+});
+
 test("没有消息的未知错误给出兜底文案", () => {
   expect(errorText({ code: "unknown", message: "" })).toBe("发生了未知错误。");
 });
@@ -133,23 +155,15 @@ test("旧版错误字符串只按行首已知码识别", () => {
 });
 
 test("活动记录错误码清单与客户端文案一一对应", () => {
-  for (const code of [
-    "upstream_status",
-    "upstream_connect",
-    "upstream_response_head_timeout",
-    "upstream_invalid_response",
-    "upstream_body",
-    "upstream_error",
-    "empty_stream",
-    "stream_error",
-    "downstream_disconnect",
-    "activity_rollout_incomplete",
-    "activity_interrupted",
-  ]) {
+  const codes = protocolActivityErrorCodes();
+
+  expect(codes.length).toBeGreaterThanOrEqual(11);
+  for (const code of codes) {
     expect(activityErrorText(code)).toBeTruthy();
   }
 
   expect(activityErrorText("code_from_a_newer_server")).toBeNull();
+  expect(activityErrorText("shared_quota_exhausted")).toBeNull();
   expect(activityErrorText(null)).toBeNull();
 });
 
@@ -170,5 +184,8 @@ test("界面展示错误时统一使用文案层", () => {
   );
   expect(source("components/activity/Table.vue")).toContain(
     "activityErrorText(",
+  );
+  expect(source("components/activity/Table.vue")).not.toContain(
+    "selectedError.error_code ??",
   );
 });
