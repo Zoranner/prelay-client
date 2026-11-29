@@ -18,6 +18,7 @@ impl FakeWindowsIdentity {
                 machine_id: machine_id.into(),
                 account_sid: account_sid.into(),
                 display_name: "Ada".into(),
+                computer_domain: None,
             },
         }
     }

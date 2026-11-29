@@ -11,6 +11,7 @@ export interface RelayError {
  */
 const errorMessages: Record<string, string> = {
   identity_already_registered: "该 Windows 身份已在服务端注册，无法自动恢复。",
+  computer_domain_not_allowed: "当前计算机所在域没有权限连接该服务。",
   client_update_unavailable: "服务端当前没有可用的客户端更新包。",
   extension_catalog_unavailable: "扩展目录暂时不可用。",
   extension_content_invalid: "扩展内容不合法。",

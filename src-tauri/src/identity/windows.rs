@@ -5,6 +5,8 @@ pub struct WindowsIdentity {
     pub machine_id: String,
     pub account_sid: String,
     pub display_name: String,
+    /// 计算机加入的 Windows 域；工作组、未加入域或读取失败时为 `None`。
+    pub computer_domain: Option<String>,
 }
 
 pub trait IdentitySource {
@@ -22,8 +24,44 @@ impl IdentitySource for WindowsIdentitySource {
             account_sid: current_account_sid()?,
             display_name: current_display_name()
                 .unwrap_or_else(|_| std::env::var("USERNAME").unwrap_or_default()),
+            computer_domain: current_computer_domain(),
         })
     }
+}
+
+/// 读取计算机加入的域；工作组、未加入域或读取失败都按没有域处理。
+#[cfg(windows)]
+fn current_computer_domain() -> Option<String> {
+    use windows::{
+        core::{PCWSTR, PWSTR},
+        Win32::NetworkManagement::NetManagement::{
+            NetApiBufferFree, NetGetJoinInformation, NetSetupDomainName, NetSetupUnknownStatus,
+        },
+    };
+
+    let mut buffer = PWSTR::null();
+    let mut status = NetSetupUnknownStatus;
+    // NERR_Success 为 0；失败时不会分配输出缓冲区。
+    if unsafe { NetGetJoinInformation(PCWSTR::null(), &mut buffer, &mut status) } != 0 {
+        return None;
+    }
+
+    let domain = if status == NetSetupDomainName && !buffer.is_null() {
+        unsafe { buffer.to_string() }
+            .ok()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty())
+    } else {
+        None
+    };
+
+    if !buffer.is_null() {
+        unsafe {
+            let _ = NetApiBufferFree(Some(buffer.as_ptr().cast()));
+        }
+    }
+
+    domain
 }
 
 #[cfg(windows)]

@@ -15,6 +15,7 @@ pub(super) fn identity() -> WindowsIdentity {
         machine_id: "machine-a".into(),
         account_sid: "S-1-5-21-100".into(),
         display_name: "Ada".into(),
+        computer_domain: Some("corp.example.com".into()),
     }
 }
 

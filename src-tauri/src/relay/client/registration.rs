@@ -115,6 +115,7 @@ impl<'a> ApiClient<'a> {
                     account_sid: identity.account_sid.clone(),
                     credential,
                     display_name: self.display_name.clone(),
+                    computer_domain: identity.computer_domain.clone(),
                 }),
                 None,
             )

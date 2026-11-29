@@ -44,6 +44,7 @@ fn failed_initial_registration_does_not_persist_the_relay_url() {
             assert!(request.contains("\"machine_id\":"));
             assert!(request.contains("\"account_sid\":"));
             assert!(request.contains("\"credential\":"));
+            assert!(request.contains("\"computer_domain\":"));
             let body = r#"{"error":{"code":"validation_failed","message":"rejected"}}"#;
             let response = format!(
                 "HTTP/1.1 400 Bad Request\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
@@ -65,6 +66,49 @@ fn failed_initial_registration_does_not_persist_the_relay_url() {
                 .relay_settings
                 .load()
                 .expect("read relay settings after a failed registration"),
+            None
+        );
+    });
+}
+
+#[cfg(windows)]
+#[test]
+fn rejected_computer_domain_does_not_persist_the_relay_url() {
+    tauri::async_runtime::block_on(async {
+        let directory = tempdir().expect("create settings directory");
+        let state = NativeState::for_app_data_dir(directory.path().to_path_buf());
+        let listener = TcpListener::bind("127.0.0.1:0").expect("bind test relay");
+        let relay_url = format!(
+            "http://{}",
+            listener.local_addr().expect("read relay address")
+        );
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().expect("accept registration request");
+            let request = read_http_request(&mut stream);
+            assert!(request.starts_with("POST /api/identities HTTP/1.1"));
+            assert!(request.contains("\"computer_domain\":"));
+            let body = r#"{"error":{"code":"computer_domain_not_allowed","message":"client computer domain is not permitted"}}"#;
+            let response = format!(
+                "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                body.len()
+            );
+            stream
+                .write_all(response.as_bytes())
+                .expect("write registration response");
+        });
+
+        let error = connect_and_save_relay_settings(&state, &relay_url)
+            .await
+            .expect_err("a computer outside the allowed domain must not connect");
+        server.join().expect("join test relay");
+
+        assert_eq!(error.code(), "computer_domain_not_allowed");
+        assert!(!error.message.contains("corp.example.com"));
+        assert_eq!(
+            state
+                .relay_settings
+                .load()
+                .expect("read relay settings after a rejected domain"),
             None
         );
     });

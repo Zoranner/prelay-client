@@ -239,6 +239,7 @@ mod tests {
                 machine_id: "machine-a".into(),
                 account_sid: "S-1-5-21-100".into(),
                 display_name: "Ada".into(),
+                computer_domain: Some("corp.example.com".into()),
             };
             let (base_url, registration_events, server) = registration_server();
             let first = authenticated_api_with_identity(&state, &identity, &base_url)

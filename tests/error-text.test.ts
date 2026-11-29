@@ -111,6 +111,17 @@ test("校验失败只显示客户端固定文案，不再回显服务端句子",
   expect(errorText(error)).not.toContain("gpt-6-luna");
 });
 
+test("计算机域不允许时只提示无权限，不回显域名或服务端诊断", () => {
+  const error = {
+    code: "computer_domain_not_allowed",
+    message: "client computer domain is not permitted",
+  };
+
+  expect(errorText(error)).toContain("没有权限");
+  expect(errorText(error)).not.toContain("corp.example.com");
+  expect(errorText(error)).not.toContain("client computer domain");
+});
+
 test("管理命令通知只使用文案层", () => {
   expect(source("composables/command/relay.ts")).toContain(
     "notifications.error(errorText(relayError)",
