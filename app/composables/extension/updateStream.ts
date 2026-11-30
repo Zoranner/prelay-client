@@ -3,6 +3,7 @@ import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 import type {
   ExtensionCatalogKind,
   ExtensionCatalogSnapshot,
+  ExtensionPolicyFailure,
   ExtensionPolicyOutcome,
 } from "~/types/relay";
 
@@ -15,6 +16,7 @@ type CatalogEvent = {
 // 这里负责订阅、落到共享状态，并在启动或服务地址变化时先自行读取一次首帧。
 export const EXTENSION_CATALOG_EVENT = "extensions:catalog";
 export const EXTENSION_POLICY_EVENT = "extensions:policy";
+export const EXTENSION_UPDATE_ERROR_EVENT = "extensions:update-error";
 
 export function useExtensionUpdateStream() {
   const extensionCatalog = useExtensionCatalog();
@@ -22,12 +24,22 @@ export function useExtensionUpdateStream() {
   const policyFeedback = useExtensionPolicyFeedback();
   let unlisten: UnlistenFn | undefined;
   let unlistenPolicy: UnlistenFn | undefined;
+  let unlistenUpdateError: UnlistenFn | undefined;
 
-  function syncPolicies() {
-    void invokeLocalCommand("extensions_policy_sync", undefined, {
-      notify: false,
-      trackPending: false,
-    }).catch(() => undefined);
+  async function syncPolicies() {
+    try {
+      const outcome = await invokeLocalCommand<ExtensionPolicyOutcome>(
+        "extensions_policy_sync",
+        undefined,
+        {
+          notify: false,
+          trackPending: false,
+        },
+      );
+      policyFeedback.report(outcome);
+    } catch (caught) {
+      policyFeedback.reportError(caught);
+    }
   }
 
   async function refresh() {
@@ -58,7 +70,13 @@ export function useExtensionUpdateStream() {
         },
       );
     }
-    syncPolicies();
+    if (!unlistenUpdateError) {
+      unlistenUpdateError = await listen<ExtensionPolicyFailure>(
+        EXTENSION_UPDATE_ERROR_EVENT,
+        (event) => policyFeedback.reportFailure(event.payload),
+      );
+    }
+    await syncPolicies();
     await refresh();
   }
 
@@ -67,6 +85,8 @@ export function useExtensionUpdateStream() {
     unlisten = undefined;
     unlistenPolicy?.();
     unlistenPolicy = undefined;
+    unlistenUpdateError?.();
+    unlistenUpdateError = undefined;
   }
 
   return { start, stop };

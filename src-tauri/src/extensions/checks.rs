@@ -2,7 +2,7 @@ use std::{path::PathBuf, time::Duration};
 
 use tauri::{AppHandle, Emitter, Manager, Runtime};
 
-use crate::NativeState;
+use crate::{identity::windows::IdentitySource, relay::settings::RelaySettingsStore, NativeState};
 
 use super::{list_extensions, CatalogKind, ExtensionCatalogSnapshot};
 
@@ -10,6 +10,7 @@ const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(30 * 60);
 const CHECKED_KINDS: [CatalogKind; 2] = [CatalogKind::Rule, CatalogKind::Plugin];
 pub const CATALOG_EVENT: &str = "extensions:catalog";
 pub const POLICY_EVENT: &str = "extensions:policy";
+pub const UPDATE_ERROR_EVENT: &str = "extensions:update-error";
 
 /// 某一类扩展的目录快照推送负载，用 `kind` 让前端把快照落到对应分类。
 #[derive(Clone, serde::Serialize)]
@@ -28,24 +29,63 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
     };
     tauri::async_runtime::spawn(async move {
         let mut last_pushed: [Option<String>; CHECKED_KINDS.len()] = Default::default();
+        let mut last_policy_error: Option<String> = None;
+        let mut last_update_error: Option<String> = None;
         let mut interval = tokio::time::interval(UPDATE_CHECK_INTERVAL);
         loop {
             interval.tick().await;
             let state = app.state::<NativeState>();
+            // 未配置服务或身份不可读时不发起同步，避免把正常的未配置状态报成错误。
+            if !sync_available(&state) {
+                continue;
+            }
             // 每个周期只同步一次，规则与插件的目录读取共用这次结果。
-            if let Ok(outcome) = crate::extensions::sync_policies(&home, &state).await {
-                if !outcome.uninstalled.is_empty()
-                    || !outcome.installed.is_empty()
-                    || !outcome.failed.is_empty()
-                    || !outcome.warnings.is_empty()
-                    || !outcome.review.is_empty()
-                {
-                    let _ = app.emit(POLICY_EVENT, &outcome);
+            match crate::extensions::sync_policies(&home, &state).await {
+                Ok(outcome) => {
+                    last_policy_error = None;
+                    if !outcome.installed.is_empty()
+                        || !outcome.pending.is_empty()
+                        || !outcome.failed.is_empty()
+                        || !outcome.warnings.is_empty()
+                        || !outcome.review.is_empty()
+                        || outcome.error.is_some()
+                    {
+                        let _ = app.emit(POLICY_EVENT, &outcome);
+                    }
+                }
+                Err(error) => {
+                    if !same_error(&last_policy_error, &error) {
+                        last_policy_error = Some(error_signature(&error));
+                        let outcome = crate::extensions::PolicyOutcome {
+                            error: Some(crate::extensions::policy::PolicyFailure {
+                                name: "策略同步".to_string(),
+                                code: error.code().to_string(),
+                                message: error.message.clone(),
+                            }),
+                            ..Default::default()
+                        };
+                        let _ = app.emit(POLICY_EVENT, &outcome);
+                    }
                 }
             }
             // 已安装的规则包跟随目录自动更新；切换只发生在用户安装其他规则时。
-            let _ =
-                crate::extensions::update_all_extensions(&home, &state, CatalogKind::Rule).await;
+            if let Err(error) =
+                crate::extensions::update_all_extensions(&home, &state, CatalogKind::Rule).await
+            {
+                if !same_error(&last_update_error, &error) {
+                    last_update_error = Some(error_signature(&error));
+                    let _ = app.emit(
+                        UPDATE_ERROR_EVENT,
+                        &crate::extensions::policy::PolicyFailure {
+                            name: "规则自动更新".to_string(),
+                            code: error.code().to_string(),
+                            message: error.message.clone(),
+                        },
+                    );
+                }
+            } else {
+                last_update_error = None;
+            }
             for (index, kind) in CHECKED_KINDS.into_iter().enumerate() {
                 let Ok(snapshot) = list_extensions(&home, &state, kind).await else {
                     continue;
@@ -65,4 +105,16 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
 
 fn user_home() -> Option<PathBuf> {
     std::env::var_os("USERPROFILE").map(PathBuf::from)
+}
+
+fn sync_available(state: &NativeState) -> bool {
+    matches!(state.relay_settings.load(), Ok(Some(_))) && state.identity.identity().is_ok()
+}
+
+fn error_signature(error: &crate::relay::client::ClientError) -> String {
+    format!("{}:{}", error.code(), error.message)
+}
+
+fn same_error(previous: &Option<String>, error: &crate::relay::client::ClientError) -> bool {
+    previous.as_deref() == Some(error_signature(error).as_str())
 }
