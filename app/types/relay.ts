@@ -343,13 +343,22 @@ export interface ExtensionPolicySkip {
   name: string;
   reason: string;
 }
+export type ExtensionPolicyPendingAction = "install" | "uninstall";
+export interface ExtensionPolicyPending {
+  name: string;
+  version: string;
+  action: ExtensionPolicyPendingAction;
+  policy: ExtensionPolicy;
+  artifacts: ExtensionArtifactSummary[];
+}
 export interface ExtensionPolicyOutcome {
-  uninstalled: string[];
   installed: string[];
+  pending: ExtensionPolicyPending[];
   skipped: ExtensionPolicySkip[];
   failed: ExtensionPolicyFailure[];
   warnings: string[];
   review: ExtensionHookReview[];
+  error: ExtensionPolicyFailure | null;
 }
 export type ExtensionMcpTransport =
   | {

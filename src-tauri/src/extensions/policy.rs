@@ -1,6 +1,9 @@
 use std::{collections::BTreeMap, path::Path};
 
-use prelay_protocol::{CatalogKind, ExtensionInstallBundle, ExtensionPolicy, ExtensionSummary};
+use prelay_protocol::{
+    CatalogKind, ExtensionArtifactSummary, ExtensionInstallBundle, ExtensionKind, ExtensionPolicy,
+    ExtensionSummary,
+};
 
 use super::{
     catalog::load_summaries,
@@ -10,7 +13,6 @@ use super::{
     mcp,
     model::{ExtensionPackage, HookReviewItem},
     skills,
-    uninstall::uninstall_plugin,
 };
 use crate::{
     agents::{installed_agent_clients, AgentClient},
@@ -22,12 +24,30 @@ use crate::{
 #[derive(Debug, Default, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PolicyOutcome {
-    pub uninstalled: Vec<String>,
     pub installed: Vec<String>,
+    pub pending: Vec<PolicyPending>,
     pub skipped: Vec<PolicySkip>,
     pub failed: Vec<PolicyFailure>,
     pub warnings: Vec<String>,
     pub review: Vec<HookReviewItem>,
+    pub error: Option<PolicyFailure>,
+}
+
+#[derive(Debug, Clone, Copy, serde::Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PolicyPendingAction {
+    Install,
+    Uninstall,
+}
+
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PolicyPending {
+    pub name: String,
+    pub version: String,
+    pub action: PolicyPendingAction,
+    pub policy: ExtensionPolicy,
+    pub artifacts: Vec<ExtensionArtifactSummary>,
 }
 
 #[derive(Debug, Clone, serde::Serialize)]
@@ -47,8 +67,9 @@ pub struct PolicyFailure {
 
 #[derive(Debug, Default)]
 pub(crate) struct PolicyPlan {
-    pub uninstall: Vec<String>,
-    pub install: Vec<ExtensionPackage>,
+    pub auto_install: Vec<ExtensionPackage>,
+    pub pending_install: Vec<ExtensionPackage>,
+    pub pending_uninstall: Vec<ExtensionPackage>,
     pub skip: Vec<PolicySkip>,
     pub failures: Vec<PolicyFailure>,
 }
@@ -102,7 +123,7 @@ pub(crate) fn plan(
                     });
                     continue;
                 }
-                plan.uninstall.push(package.name.clone());
+                plan.pending_uninstall.push(package.clone());
             }
             ExtensionPolicy::Required => {
                 if state.is_conflicted(&package.name) {
@@ -130,7 +151,11 @@ pub(crate) fn plan(
                     continue;
                 }
                 if needs_install {
-                    plan.install.push(package.clone());
+                    if auto_installable(package) {
+                        plan.auto_install.push(package.clone());
+                    } else {
+                        plan.pending_install.push(package.clone());
+                    }
                 } else {
                     plan.skip.push(PolicySkip {
                         name: package.name.clone(),
@@ -140,10 +165,21 @@ pub(crate) fn plan(
             }
         }
     }
-    plan.uninstall.sort();
-    plan.install
+    plan.pending_uninstall
+        .sort_by(|left, right| left.name.cmp(&right.name));
+    plan.auto_install
+        .sort_by(|left, right| left.name.cmp(&right.name));
+    plan.pending_install
         .sort_by(|left, right| left.name.cmp(&right.name));
     Ok(plan)
+}
+
+fn auto_installable(package: &ExtensionPackage) -> bool {
+    !package.artifacts.is_empty()
+        && package
+            .artifacts
+            .iter()
+            .all(|artifact| artifact.kind == ExtensionKind::Skill)
 }
 
 fn required_needs_install(
@@ -162,10 +198,17 @@ fn required_needs_install(
     }
     for artifact in &record.artifacts {
         let present = match artifact {
-            PluginArtifact::Skill { target, names } => {
-                skills::health(Path::new(target), names) != ArtifactHealth::Missing
-            }
-            PluginArtifact::Mcp { server_name, .. } => mcp::server_exists(home, server_name)?,
+            PluginArtifact::Skill {
+                target,
+                names,
+                files,
+                ..
+            } => skills::health(Path::new(target), names, files) != ArtifactHealth::Missing,
+            PluginArtifact::Mcp {
+                server_name,
+                manifest_hash,
+                ..
+            } => mcp::health(home, server_name, manifest_hash)? != ArtifactHealth::Managed,
             PluginArtifact::Hook { handler_hash, .. } => hooks::handlers(home)?
                 .iter()
                 .any(|handler| &handler.hash == handler_hash),
@@ -180,39 +223,28 @@ fn required_needs_install(
 #[cfg(test)]
 pub(crate) fn execute(
     home: &Path,
-    host: ExtensionHost,
     plan: &PolicyPlan,
     clients: &[AgentClient],
     bundles: &BTreeMap<String, ExtensionInstallBundle>,
 ) -> PolicyOutcome {
-    let mut outcome = uninstall_phase(home, host, plan);
-    install_phase(home, plan, clients, bundles, &mut outcome);
-    outcome
-}
-
-fn uninstall_phase(home: &Path, host: ExtensionHost, plan: &PolicyPlan) -> PolicyOutcome {
     let mut outcome = PolicyOutcome {
         skipped: plan.skip.clone(),
         failed: plan.failures.clone(),
+        pending: pending_from_plan(plan),
         ..PolicyOutcome::default()
     };
-    for name in &plan.uninstall {
-        match uninstall_plugin(home, host, name) {
-            Ok(()) => outcome.uninstalled.push(name.clone()),
-            Err(error) => outcome.failed.push(failure(name, &error)),
-        }
-    }
+    install_phase(home, &plan.auto_install, clients, bundles, &mut outcome);
     outcome
 }
 
 fn install_phase(
     home: &Path,
-    plan: &PolicyPlan,
+    packages: &[ExtensionPackage],
     clients: &[AgentClient],
     bundles: &BTreeMap<String, ExtensionInstallBundle>,
     outcome: &mut PolicyOutcome,
 ) {
-    for package in &plan.install {
+    for package in packages {
         let Some(bundle) = bundles.get(&package.name) else {
             outcome.failed.push(PolicyFailure {
                 name: package.name.clone(),
@@ -246,6 +278,28 @@ fn failure(name: &str, error: &ClientError) -> PolicyFailure {
     }
 }
 
+fn pending_from_plan(plan: &PolicyPlan) -> Vec<PolicyPending> {
+    plan.pending_install
+        .iter()
+        .map(|package| pending(package, PolicyPendingAction::Install))
+        .chain(
+            plan.pending_uninstall
+                .iter()
+                .map(|package| pending(package, PolicyPendingAction::Uninstall)),
+        )
+        .collect()
+}
+
+fn pending(package: &ExtensionPackage, action: PolicyPendingAction) -> PolicyPending {
+    PolicyPending {
+        name: package.name.clone(),
+        version: package.version.clone(),
+        action,
+        policy: package.policy,
+        artifacts: package.artifacts.clone(),
+    }
+}
+
 pub async fn sync(home: &Path, state: &NativeState) -> Result<PolicyOutcome, ClientError> {
     let _guard = SYNC_LOCK.lock().await;
     let clients = installed_agent_clients();
@@ -269,10 +323,15 @@ pub async fn sync(home: &Path, state: &NativeState) -> Result<PolicyOutcome, Cli
         })
         .collect::<Vec<_>>();
     let mut planned = plan(home, host, &packages, &clients)?;
-    let mut outcome = uninstall_phase(home, host, &planned);
+    let mut outcome = PolicyOutcome {
+        skipped: planned.skip.clone(),
+        failed: planned.failures.clone(),
+        pending: pending_from_plan(&planned),
+        ..PolicyOutcome::default()
+    };
     let mut bundles = BTreeMap::new();
     let mut failures = Vec::new();
-    for package in &planned.install {
+    for package in &planned.auto_install {
         match fetch_bundle(state, package).await {
             Ok(bundle) => {
                 bundles.insert(package.name.clone(), bundle);
@@ -281,10 +340,16 @@ pub async fn sync(home: &Path, state: &NativeState) -> Result<PolicyOutcome, Cli
         }
     }
     planned
-        .install
+        .auto_install
         .retain(|package| bundles.contains_key(&package.name));
     outcome.failed.extend(failures);
-    install_phase(home, &planned, &clients, &bundles, &mut outcome);
+    install_phase(
+        home,
+        &planned.auto_install,
+        &clients,
+        &bundles,
+        &mut outcome,
+    );
     Ok(outcome)
 }
 

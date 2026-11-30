@@ -21,6 +21,7 @@ pub use model::{
     ExtensionInstallResult, ExtensionKind, ExtensionPackage, HookReviewItem, McpInstallPreview,
 };
 pub use policy::{sync as sync_policies, PolicyOutcome};
+pub(crate) use uninstall::uninstall_extension;
 
 pub(crate) use model::SKILLS_PREFIX;
 pub(crate) use support::{atomic_write, decode_extension_file, storage_error};

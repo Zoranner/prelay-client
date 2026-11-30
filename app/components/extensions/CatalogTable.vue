@@ -1,11 +1,8 @@
 <script setup lang="ts">
 import { Button, Table, TagGroup, useNotification } from "@stellar/ui";
-import type {
-  ExtensionArtifactKind,
-  ExtensionArtifactSummary,
-  ExtensionCatalogPackage,
-} from "~/types/relay";
+import type { ExtensionCatalogPackage } from "~/types/relay";
 import ExtensionInstallationScope from "~/components/extensions/install/Scope.vue";
+import { extensionArtifactLabels } from "~/utils/extension/artifacts";
 import { CONTENTS_COLUMN_WIDTH } from "~/utils/ui/tableLayout";
 
 type ExtensionRow = ExtensionCatalogPackage & Record<string, unknown>;
@@ -20,13 +17,6 @@ const emit = defineEmits<{
   install: [item: ExtensionCatalogPackage];
 }>();
 const notifications = useNotification();
-const artifactLabelByKind: Record<ExtensionArtifactKind, string> = {
-  skill: "Skill",
-  mcp: "MCP",
-  hook: "Hook",
-  rule: "Rule",
-};
-const artifactOrder: ExtensionArtifactKind[] = ["skill", "mcp", "hook", "rule"];
 const showContents = computed(() =>
   props.packages.some((extension) => extension.artifacts.length > 0),
 );
@@ -41,13 +31,6 @@ const rows = computed(() => {
 
 function repositoryUrl(repository: string) {
   return repository;
-}
-
-function artifactLabels(artifacts: ExtensionArtifactSummary[]) {
-  const present = new Set(artifacts.map((artifact) => artifact.kind));
-  return artifactOrder
-    .filter((kind) => present.has(kind))
-    .map((kind) => artifactLabelByKind[kind]);
 }
 
 function installAction(row: ExtensionCatalogPackage) {
@@ -153,7 +136,7 @@ const columns = computed(() => {
       </span>
     </template>
     <template v-if="showContents" #cell-contents="{ row }">
-      <TagGroup :items="artifactLabels(row.artifacts)" />
+      <TagGroup :items="extensionArtifactLabels(row.artifacts)" />
     </template>
     <template #cell-installation="{ row }">
       <ExtensionInstallationScope :package="row" />

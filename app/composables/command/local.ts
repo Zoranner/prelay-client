@@ -15,7 +15,8 @@ export type LocalCommand =
   | "extension_readme"
   | "extensions_mcp_preview"
   | "extensions_install"
-  | "extensions_policy_sync";
+  | "extensions_policy_sync"
+  | "extensions_uninstall";
 
 export function useLocalCommand() {
   const notifications = useNotification();

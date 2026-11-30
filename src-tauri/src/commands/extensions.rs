@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use crate::{
     extensions::{
         install_extension, list_extensions, read_extension_readme, read_mcp_install_manifest,
-        update_all_extensions, CatalogKind, ExtensionCatalogSnapshot, ExtensionInstallRequest,
-        ExtensionInstallResult, ExtensionPackage, McpInstallPreview,
+        uninstall_extension, update_all_extensions, CatalogKind, ExtensionCatalogSnapshot,
+        ExtensionInstallRequest, ExtensionInstallResult, ExtensionPackage, McpInstallPreview,
     },
     relay::client::ClientError,
     NativeState,
@@ -65,4 +65,15 @@ pub async fn extensions_policy_sync(
 ) -> Result<crate::extensions::PolicyOutcome, ClientError> {
     let home = user_home()?;
     crate::extensions::sync_policies(&home, &state).await
+}
+
+#[tauri::command]
+pub async fn extensions_uninstall(package: String) -> Result<ExtensionInstallResult, ClientError> {
+    let home = user_home()?;
+    uninstall_extension(&home, &package)?;
+    Ok(ExtensionInstallResult {
+        message: format!("已卸载{package}。"),
+        review: Vec::new(),
+        warning: None,
+    })
 }

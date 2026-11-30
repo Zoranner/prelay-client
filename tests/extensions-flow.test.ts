@@ -33,12 +33,12 @@ test("扩展表格显示名称、版本和可复制的仓库地址", () => {
   expect(catalogTable).toContain("const showContents");
   expect(catalogTable).toContain('key: "contents"');
   expect(catalogTable).toContain("width: CONTENTS_COLUMN_WIDTH");
-  expect(catalogTable).toContain("const artifactLabelByKind");
-  expect(catalogTable).toContain('skill: "Skill"');
-  expect(catalogTable).toContain('mcp: "MCP"');
-  expect(catalogTable).toContain('hook: "Hook"');
+  const artifactLabels = source("utils/extension/artifacts.ts");
+  expect(artifactLabels).toContain('skill: "Skill"');
+  expect(artifactLabels).toContain('mcp: "MCP"');
+  expect(artifactLabels).toContain('hook: "Hook"');
   expect(catalogTable).toContain(
-    '<TagGroup :items="artifactLabels(row.artifacts)" />',
+    '<TagGroup :items="extensionArtifactLabels(row.artifacts)" />',
   );
   expect(catalogTable).not.toContain("extension-catalog-artifacts");
   expect(catalogTable).not.toContain("artifact.kind.toUpperCase()");
@@ -132,7 +132,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(page).not.toContain("ph:plugs-connected");
   expect(page).toContain("useExtensionInstallJobs");
   expect(page).toContain(':installing="activeJobs"');
-  expect(page).toContain('@install="installExtension"');
+  expect(page).toContain('@install="installExtensionFromPage"');
   expect(agentClient).toContain("export const agentSectionOptions");
   expect(agentClient).toContain(
     '{ value: "mcp", label: "MCP", icon: "ph:terminal-window" }',
@@ -318,7 +318,7 @@ test("扩展页面独立于智能体工作区布局", () => {
   expect(page).not.toContain("agent-sidebar");
 });
 
-test("扩展只负责安装，Skill 按包展示且整包卸载挂在智能体条目上", () => {
+test("扩展目录只负责安装，弃用包的卸载只在策略确认中出现", () => {
   const catalogTable = source("components/extensions/CatalogTable.vue");
   const page = source("pages/extensions.vue");
   const pluginList = source("components/agents/workspace/items/PluginList.vue");
@@ -341,7 +341,9 @@ test("扩展只负责安装，Skill 按包展示且整包卸载挂在智能体�
   expect(catalogTable).not.toContain("canUninstall");
   expect(catalogTable).not.toContain("uninstall");
   expect(page).not.toContain("uninstallExtension");
-  expect(localCommand).not.toContain("extensions_uninstall");
+  expect(page).toContain('invokeLocalCommand("extensions_uninstall"');
+  expect(page).toContain('title: "卸载弃用扩展"');
+  expect(localCommand).toContain('"extensions_uninstall"');
   expect(localCommand).not.toContain("extensions_hook_preview");
   expect(localCommand).not.toContain("extensions_skill_preview");
   expect(uninstall).toContain("该条目属于扩展包");

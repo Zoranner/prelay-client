@@ -15,6 +15,12 @@ pub(crate) fn uninstall_plugin_for_client(
     uninstall_plugin(home, ExtensionHost::from_client(client), package)
 }
 
+pub(crate) fn uninstall_extension(home: &Path, package: &str) -> Result<(), ClientError> {
+    let clients = crate::agents::installed_agent_clients();
+    let host = ExtensionHost::from_clients(&clients).unwrap_or(ExtensionHost::Codex);
+    uninstall_plugin(home, host, package)
+}
+
 pub(crate) fn uninstall_plugin(
     home: &Path,
     host: ExtensionHost,

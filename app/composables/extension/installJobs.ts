@@ -131,23 +131,25 @@ export function useExtensionInstallJobs() {
 
   async function install(request: InstallRequest) {
     const name = request.package.name;
-    if (jobs.value[name]) return;
+    if (jobs.value[name]) return false;
     setJob(request.package, busyLabel(request.package), true);
     try {
       let result: ExtensionInstallResult;
       try {
         result = await run(request, false);
       } catch (caught) {
-        const error = caught as { code?: string };
-        if (error.code === "local_extensions_conflict") {
-          notifications.error(errorText(toRelayError(caught)), {
-            title: "扩展目标已被其他扩展包占用",
-          });
+        const error = caught as { code?: string; message?: string };
+        if (error.code === "extension_owned_by_other") {
+          notifications.error(
+            error.message ?? errorText(toRelayError(caught)),
+            { title: "扩展目标已被其他扩展包占用" },
+          );
           await refreshCatalog(request.package);
-          return;
+          return false;
         }
         if (error.code !== "extension_target_exists") throw caught;
-        if (!(await confirmOverwrite(request.package))) return;
+        if (!(await confirmOverwrite(request.package, error.message)))
+          return false;
         result = await run(request, true);
       }
       if (result.warning) {
@@ -155,11 +157,13 @@ export function useExtensionInstallJobs() {
       }
       notifications.success(result.message || "扩展已安装");
       await refreshCatalog(request.package);
+      return true;
     } catch (caught) {
       notifications.error(errorText(toRelayError(caught)), {
         title: "扩展安装失败",
       });
       await refreshCatalog(request.package);
+      return false;
     } finally {
       removeJob(name);
     }
