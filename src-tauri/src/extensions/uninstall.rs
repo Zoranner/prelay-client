@@ -46,7 +46,7 @@ pub(crate) fn uninstall_plugin(
             continue;
         }
         match artifact {
-            PluginArtifact::Skill { target, names } => {
+            PluginArtifact::Skill { target, names, .. } => {
                 skills::remove_skill_roots(Path::new(target), names)?;
             }
             PluginArtifact::Mcp { server_name, .. } => {
@@ -90,10 +90,12 @@ fn artifacts_overlap(left: &PluginArtifact, right: &PluginArtifact) -> bool {
             PluginArtifact::Skill {
                 target: left_target,
                 names: left_names,
+                ..
             },
             PluginArtifact::Skill {
                 target: right_target,
                 names: right_names,
+                ..
             },
         ) => {
             left_target == right_target && left_names.iter().any(|name| right_names.contains(name))

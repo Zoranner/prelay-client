@@ -173,7 +173,12 @@ fn package_installation_status(
     let mut health = ArtifactHealth::Managed;
     for artifact in &record.artifacts {
         let current = match artifact {
-            PluginArtifact::Skill { target, names } => skills::health(Path::new(target), names),
+            PluginArtifact::Skill {
+                target,
+                names,
+                files,
+                ..
+            } => skills::health(Path::new(target), names, files),
             PluginArtifact::Mcp {
                 server_name,
                 manifest_hash,

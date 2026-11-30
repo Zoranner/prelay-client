@@ -57,6 +57,8 @@ const errorMessages: Record<string, string> = {
   invalid_client_update: "客户端更新包不合法。",
   invalid_relay_url: "服务地址必须是 HTTP 或 HTTPS 链接。",
   extension_target_exists: "目标位置已存在同名内容，需要确认覆盖。",
+  extension_owned_by_other: "目标由其他扩展包管理，请先卸载该扩展包。",
+  extension_content_modified: "受管内容已被本机修改，未执行自动更新。",
   network_error: "无法连接到管理服务。",
   upstream_connect_timeout: "上游连接超时。",
   upstream_connect_failed: "无法连接上游服务。",

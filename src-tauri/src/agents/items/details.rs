@@ -144,6 +144,7 @@ mod tests {
                     ".review-nuxt".to_string(),
                     "review-engineering".to_string(),
                 ],
+                files: Vec::new(),
             }],
         };
 

@@ -125,6 +125,13 @@ impl PluginRecord {
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub(crate) struct SkillFileHash {
+    pub path: String,
+    pub hash: String,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(
     tag = "kind",
     rename_all = "lowercase",
@@ -134,6 +141,9 @@ pub(crate) enum PluginArtifact {
     Skill {
         target: String,
         names: Vec<String>,
+        /// 旧状态没有文件摘要；新安装写入相对路径和内容摘要。
+        #[serde(default)]
+        files: Vec<SkillFileHash>,
     },
     Mcp {
         target: String,

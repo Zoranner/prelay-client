@@ -25,7 +25,7 @@ use crate::{
 mod apply;
 mod cleanup;
 mod validate;
-use cleanup::remove_obsolete;
+use cleanup::{preflight_obsolete, remove_obsolete};
 pub(crate) use validate::{validate_bundle, validate_package_bundle};
 
 #[derive(Debug, Default)]
@@ -214,7 +214,7 @@ fn install_plugin_bundle(
         match artifact.kind {
             ExtensionKind::Skill => {
                 for target in &skill_targets {
-                    let names = skills::preflight_skill_files(
+                    let install = skills::preflight_skill_files(
                         target,
                         &bundle.name,
                         &artifact.files,
@@ -223,7 +223,8 @@ fn install_plugin_bundle(
                     )?;
                     planned.push(PluginArtifact::Skill {
                         target: normalize_path(target),
-                        names,
+                        names: install.names,
+                        files: install.files,
                     });
                 }
             }
@@ -273,6 +274,9 @@ fn install_plugin_bundle(
             overwrite,
             state,
         )?;
+    }
+    if let Some(previous) = &previous {
+        preflight_obsolete(home, previous, &planned)?;
     }
     let installing = PluginRecord {
         schema_version: host_state::PLUGIN_SCHEMA_VERSION,

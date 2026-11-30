@@ -51,6 +51,8 @@ test("客户端本地错误码使用中文文案", () => {
     "local_agent_settings_error",
     "local_extensions_error",
     "local_extensions_conflict",
+    "extension_owned_by_other",
+    "extension_content_modified",
     "local_extensions_readonly",
     "invalid_response",
     "invalid_request",

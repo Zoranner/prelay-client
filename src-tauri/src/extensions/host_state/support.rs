@@ -119,7 +119,7 @@ pub(crate) fn valid_plugin_name(value: &str) -> bool {
 
 pub(super) fn artifact_identities(artifact: &super::PluginArtifact) -> Vec<String> {
     match artifact {
-        super::PluginArtifact::Skill { target, names } => names
+        super::PluginArtifact::Skill { target, names, .. } => names
             .iter()
             .map(|name| format!("skill:{target}:{name}"))
             .collect(),

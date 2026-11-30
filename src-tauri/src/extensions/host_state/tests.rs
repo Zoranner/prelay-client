@@ -10,6 +10,8 @@ use super::{
 
 use crate::agents::AgentClient;
 
+mod migration;
+
 fn write(path: &std::path::Path, contents: &str) {
     fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::write(path, contents).unwrap();
@@ -28,6 +30,7 @@ fn writes_and_reads_a_plugin_record() {
         artifacts: vec![PluginArtifact::Skill {
             target: "C:\\Users\\u\\.agents\\skills".to_string(),
             names: vec!["foo".to_string()],
+            files: Vec::new(),
         }],
     };
     write_plugin(directory.path(), host, &plugin).unwrap();
@@ -91,6 +94,7 @@ fn rejects_duplicate_artifact_ownership() {
     let artifact = PluginArtifact::Skill {
         target: "C:\\Users\\u\\.agents\\skills".to_string(),
         names: vec!["foo".to_string()],
+        files: Vec::new(),
     };
     for name in ["one", "two"] {
         write_plugin(
@@ -125,6 +129,7 @@ fn ignores_incomplete_plugins_when_resolving_duplicate_ownership() {
     let artifact = PluginArtifact::Skill {
         target: "C:\\Users\\u\\.agents\\skills".to_string(),
         names: vec!["foo".to_string()],
+        files: Vec::new(),
     };
     write_plugin(
         directory.path(),
@@ -192,6 +197,7 @@ fn uninstalling_a_partial_plugin_does_not_remove_an_installed_plugin_skill() {
                 artifacts: vec![PluginArtifact::Skill {
                     target: super::normalize_path(&skill_root),
                     names: vec!["foo".to_string()],
+                    files: Vec::new(),
                 }],
             },
         )
@@ -361,89 +367,4 @@ fn migrates_legacy_rule_state_and_removes_old_file() {
         .join(".prelay")
         .join("rule.json")
         .exists());
-}
-
-#[test]
-fn migrates_legacy_mcp_state_with_a_matching_fingerprint() {
-    let directory = tempdir().unwrap();
-    let home = directory.path();
-    let host = ExtensionHost::Codex;
-    write(
-        &home.join(".codex").join("config.toml"),
-        "[mcp_servers.demo]\ncommand = \"demo\"\nenabled = true\n",
-    );
-    write(
-        &home.join(".codex").join(".prelay").join("mcp.json"),
-        &serde_json::to_string(&json!({
-            "demo": {
-                "serverName": "demo",
-                "version": "v1.0.0",
-                "commitSha": "abc",
-                "manifest": {
-                    "name": "demo",
-                    "transport": {
-                        "type": "stdio",
-                        "command": ["demo"],
-                        "cwd": null,
-                        "environment": {},
-                        "enabled": true,
-                        "timeoutMs": null
-                    }
-                }
-            }
-        }))
-        .unwrap(),
-    );
-
-    let _lock = lock(home, host).unwrap();
-    ensure_migrated_locked(home).unwrap();
-    let state = HostState::load_locked(home, host).unwrap();
-    let plugin = state.plugin("demo").unwrap();
-    let artifact = plugin
-        .artifacts
-        .iter()
-        .find_map(|artifact| match artifact {
-            PluginArtifact::Mcp {
-                server_name,
-                manifest_hash,
-                ..
-            } => Some((server_name, manifest_hash)),
-            _ => None,
-        })
-        .unwrap();
-    assert_eq!(
-        crate::extensions::mcp::health(home, artifact.0, artifact.1).unwrap(),
-        super::ArtifactHealth::Managed
-    );
-}
-
-#[test]
-fn marks_migration_partial_when_artifact_versions_disagree() {
-    let directory = tempdir().unwrap();
-    let home = directory.path();
-    let host = ExtensionHost::Codex;
-    write(
-        &home.join(".prelay").join("extensions.json"),
-        &serde_json::to_string(&json!({
-            "demo": {
-                "version": "v1.0.0",
-                "commitSha": "abc",
-                "targets": {"codexCli": {"skills": ["foo"]}}
-            }
-        }))
-        .unwrap(),
-    );
-    write(
-        &home.join(".agents").join(".prelay").join("skill.json"),
-        &serde_json::to_string(&json!({
-            "demo": {"version": "v2.0.0", "commitSha": "def", "skills": ["foo"]}
-        }))
-        .unwrap(),
-    );
-
-    let _lock = lock(home, host).unwrap();
-    ensure_migrated_locked(home).unwrap();
-    let state = HostState::load_locked(home, host).unwrap();
-
-    assert_eq!(state.plugin("demo").unwrap().state, PluginState::Installing);
 }

@@ -17,6 +17,7 @@ use super::{
 use crate::agents::AgentItemKind;
 
 mod hook_identity;
+mod overwrite;
 mod rule_targets;
 mod trust;
 
@@ -72,7 +73,7 @@ fn refuses_to_take_over_another_packages_skill_even_with_overwrite() {
 
     let second = bundle("second", vec![skill_artifact("foo")]);
     let error = install_prepared_bundle(home, &second, &[AgentClient::CodexCli], true).unwrap_err();
-    assert_eq!(error.code(), "local_extensions_conflict");
+    assert_eq!(error.code(), "extension_owned_by_other");
     assert_eq!(
         fs::read_to_string(home.join(".agents/skills/foo/SKILL.md")).unwrap(),
         "# Managed\n"

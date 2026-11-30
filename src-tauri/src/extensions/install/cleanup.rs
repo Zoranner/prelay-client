@@ -4,9 +4,35 @@ use crate::relay::client::ClientError;
 
 use super::super::{
     hooks,
-    host_state::{PluginArtifact, PluginRecord},
+    host_state::{ArtifactHealth, PluginArtifact, PluginRecord},
     mcp, skills,
 };
+
+pub(super) fn preflight_obsolete(
+    home: &Path,
+    previous: &PluginRecord,
+    planned: &[PluginArtifact],
+) -> Result<(), ClientError> {
+    for artifact in &previous.artifacts {
+        if artifact_is_kept(artifact, planned) {
+            continue;
+        }
+        if let PluginArtifact::Mcp {
+            server_name,
+            manifest_hash,
+            ..
+        } = artifact
+        {
+            if mcp::health(home, server_name, manifest_hash)? == ArtifactHealth::Modified {
+                return Err(ClientError::new(
+                    "extension_content_modified",
+                    format!("受管的 MCP 配置 {server_name} 已被本机修改，未更新扩展包。"),
+                ));
+            }
+        }
+    }
+    Ok(())
+}
 
 pub(super) fn remove_obsolete(
     home: &Path,
@@ -14,7 +40,7 @@ pub(super) fn remove_obsolete(
     planned: &[PluginArtifact],
 ) -> Result<(), ClientError> {
     for artifact in &previous.artifacts {
-        if let PluginArtifact::Skill { target, names } = artifact {
+        if let PluginArtifact::Skill { target, names, .. } = artifact {
             let removed = names
                 .iter()
                 .filter(|name| {
@@ -24,6 +50,7 @@ pub(super) fn remove_obsolete(
                             PluginArtifact::Skill {
                                 target: planned_target,
                                 names: planned_names,
+                                ..
                             } if planned_target == target && planned_names.contains(name)
                         )
                     })
@@ -53,13 +80,14 @@ pub(super) fn remove_obsolete(
 
 fn artifact_is_kept(current: &PluginArtifact, planned: &[PluginArtifact]) -> bool {
     match current {
-        PluginArtifact::Skill { target, names } => names.iter().all(|name| {
+        PluginArtifact::Skill { target, names, .. } => names.iter().all(|name| {
             planned.iter().any(|artifact| {
                 matches!(
                     artifact,
                     PluginArtifact::Skill {
                         target: planned_target,
                         names: planned_names,
+                        ..
                     } if planned_target == target && planned_names.contains(name)
                 )
             })

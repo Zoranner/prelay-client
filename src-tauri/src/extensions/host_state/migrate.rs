@@ -248,6 +248,7 @@ fn build_plugins(home: &Path, legacy: &LegacyFiles) -> Result<Vec<PluginRecord>,
             artifacts.push(PluginArtifact::Skill {
                 target: normalize_path(&skill_root),
                 names: builder.skills.into_iter().collect(),
+                files: Vec::new(),
             });
         }
         for (server_name, manifest_hash) in builder.mcps {

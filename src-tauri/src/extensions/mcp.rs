@@ -41,7 +41,17 @@ pub(crate) fn preflight_mcp_install(
     let exists = codex_mcp_server_exists(home, &expanded.name)
         .map_err(|error| ClientError::new("local_extensions_error", error))?;
     match ownership::mcp_owner(state, package, &expanded.name) {
-        Owner::Owned => {}
+        Owner::Owned => {
+            if exists
+                && !overwrite
+                && health(home, &expanded.name, &expected)? == ArtifactHealth::Modified
+            {
+                return Err(ClientError::new(
+                    "extension_target_exists",
+                    format!("MCP 服务 {} 已被修改，确认后可覆盖安装。", expanded.name),
+                ));
+            }
+        }
         Owner::Other(name) => return Err(ownership::owned_elsewhere(name)),
         Owner::None => {
             if exists && !overwrite {
@@ -96,11 +106,6 @@ pub(crate) fn health(
         Some(actual) if actual == manifest_hash => ArtifactHealth::Managed,
         Some(_) => ArtifactHealth::Modified,
     })
-}
-
-pub(crate) fn server_exists(home: &Path, server_name: &str) -> Result<bool, ClientError> {
-    codex_mcp_server_exists(home, server_name)
-        .map_err(|error| ClientError::new("local_extensions_error", error))
 }
 
 pub(crate) fn managed_mcp_servers(state: &HostState) -> BTreeMap<String, ManagedMcpServer> {

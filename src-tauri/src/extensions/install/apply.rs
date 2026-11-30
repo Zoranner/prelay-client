@@ -35,7 +35,7 @@ pub(super) fn apply_artifacts(
         match artifact.kind {
             ExtensionKind::Skill => {
                 for target in agent_skill_target_roots(clients, home) {
-                    let names = skills::install_skill_files(
+                    let installed = skills::install_skill_files(
                         &target,
                         &bundle.name,
                         &artifact.files,
@@ -44,7 +44,8 @@ pub(super) fn apply_artifacts(
                     )?;
                     artifacts.push(PluginArtifact::Skill {
                         target: normalize_path(&target),
-                        names,
+                        names: installed.names,
+                        files: installed.files,
                     });
                 }
             }
@@ -95,7 +96,7 @@ pub(super) fn apply_artifacts(
 pub(super) fn rollback(home: &Path, artifacts: &[PluginArtifact]) {
     for artifact in artifacts.iter().rev() {
         let _ = match artifact {
-            PluginArtifact::Skill { target, names } => {
+            PluginArtifact::Skill { target, names, .. } => {
                 skills::remove_skill_roots(Path::new(target), names)
             }
             PluginArtifact::Mcp { server_name, .. } => mcp::remove_mcp(home, server_name),

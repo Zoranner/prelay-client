@@ -26,6 +26,7 @@ pub(crate) fn skill_owner<'a>(
         PluginArtifact::Skill {
             target: artifact_target,
             names,
+            ..
         } => artifact_target == &target && names.iter().any(|candidate| candidate == name),
         _ => false,
     })
@@ -81,7 +82,7 @@ fn owner_of<'a>(
 
 pub(crate) fn owned_elsewhere(package: &str) -> ClientError {
     ClientError::new(
-        "local_extensions_conflict",
+        "extension_owned_by_other",
         format!("目标由扩展包 {package} 管理，请先卸载该扩展包。"),
     )
 }
