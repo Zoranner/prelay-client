@@ -146,12 +146,20 @@ fn install_rule_bundle(
     for target in agent_rule_targets(clients, home) {
         let key = normalize_path(&target);
         let previous = rules_state.targets.get(&key).cloned();
-        // 规则目标同一时间只生效一套规则：安装另一个规则包即接管该目标。
-        if ownership::rule_owner(state, &bundle.name, &target) == Owner::None
-            && target.exists()
-            && !overwrite
-        {
-            return Err(ownership::unmanaged_exists());
+        match ownership::rule_owner(state, &bundle.name, &target) {
+            Owner::Owned => {}
+            Owner::Other(package) if !overwrite => {
+                return Err(ClientError::new(
+                    "extension_target_exists",
+                    format!("规则目标已由扩展包 {package} 管理，切换后会替换其内容。"),
+                ));
+            }
+            Owner::Other(_) => {}
+            Owner::None => {
+                if target.exists() && !overwrite {
+                    return Err(ownership::unmanaged_exists());
+                }
+            }
         }
         let (content, planned) = rules::plan_rule(
             &bundle.name,
@@ -162,6 +170,17 @@ fn install_rule_bundle(
         plans.push((target, key, previous, content, planned));
     }
     for (target, key, previous, content, planned) in plans {
+        let replacing_other = target.exists()
+            && previous
+                .as_ref()
+                .is_none_or(|entry| entry.package != bundle.name);
+        if replacing_other {
+            let owner = previous
+                .as_ref()
+                .map(|entry| entry.package.as_str())
+                .unwrap_or("unmanaged");
+            rules::backup_existing(home, &target, owner)?;
+        }
         rules::remember(&mut rules_state, &target, planned);
         host_state::write_rules(home, host, &rules_state)?;
         if let Err(error) = rules::write_rule(&target, &content) {

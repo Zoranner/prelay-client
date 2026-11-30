@@ -23,6 +23,7 @@ type InstallRequest = {
 function busyLabel(extension: ExtensionCatalogPackage) {
   if (extension.installAction === "update") return "更新中";
   if (extension.installAction === "partial") return "补装中";
+  if (extension.installAction === "switch") return "切换中";
   return "安装中";
 }
 
@@ -70,14 +71,16 @@ export function useExtensionInstallJobs() {
     );
   }
 
-  async function confirmOverwrite(extension: ExtensionCatalogPackage) {
+  async function confirmOverwrite(
+    extension: ExtensionCatalogPackage,
+    detail?: string,
+  ) {
     if (isRuleExtension(extension)) {
       return confirmAction({
-        title: "覆盖本机全局规则",
-        message: "本机已有全局规则内容，是否覆盖安装？",
-        description:
-          "覆盖会用当前规则包内容替换本机全局规则文档，现有内容不会保留。",
-        confirmText: "覆盖",
+        title: "切换本机全局规则",
+        message: "本机全局规则将被替换，是否继续？",
+        description: `${detail ?? "切换会用当前规则包内容替换本机全局规则文档。"} 旧规则内容会备份到 .prelay/backups/rules。`,
+        confirmText: "切换",
         danger: true,
       });
     }

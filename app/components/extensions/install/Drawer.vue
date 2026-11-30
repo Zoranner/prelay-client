@@ -28,9 +28,11 @@ const {
 const actionLabel = computed(() =>
   props.extension?.installAction === "update"
     ? "更新"
-    : props.extension?.installAction === "partial"
-      ? "补装"
-      : "安装",
+    : props.extension?.installAction === "switch"
+      ? "切换"
+      : props.extension?.installAction === "partial"
+        ? "补装"
+        : "安装",
 );
 const detected = computed(() => new Set(props.detectedClients));
 const isMcp = computed(() =>
