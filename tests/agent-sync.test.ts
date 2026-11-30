@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test";
 
 import {
+  agentSettingsForSave,
   agentModelFallback,
   linkedEndpoint,
   type AgentEndpointLinks,
@@ -42,6 +43,20 @@ function useCatalog(modelIds: string[]) {
 }
 
 const noLinks: AgentEndpointLinks = { codex: null };
+
+test("设置同步不携带规则和连接字段", () => {
+  const payload = agentSettingsForSave({
+    endpointName: "Prelay",
+    baseUrl: `${RELAY_URL}/v1`,
+    rules: "# Managed\n",
+    model: "k3",
+  } as never);
+
+  expect(payload).not.toHaveProperty("rules");
+  expect(payload).not.toHaveProperty("endpointName");
+  expect(payload).not.toHaveProperty("baseUrl");
+  expect(payload).toHaveProperty("model", "k3");
+});
 
 test("按本地记录认出宿主引用的接入点", () => {
   useCatalog(["k3", "k3-mini"]);

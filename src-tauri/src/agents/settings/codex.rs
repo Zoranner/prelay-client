@@ -95,9 +95,6 @@ pub(super) fn save_codex_settings(
             }
         }
     }
-    if let Some(rules) = settings.rules.as_deref() {
-        changed |= write_text_if_changed(&home.join(".codex").join("AGENTS.md"), rules.as_bytes())?;
-    }
     Ok(changed)
 }
 

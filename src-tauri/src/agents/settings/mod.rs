@@ -1,4 +1,4 @@
-use std::{fs, path::Path};
+use std::path::Path;
 
 use prelay_protocol::CatalogLanguageModelResponse;
 
@@ -6,13 +6,7 @@ mod codex_catalog;
 use serde::{Deserialize, Serialize};
 
 use super::AgentClient;
-use crate::{
-    agents::agent_rule_targets,
-    extensions::{
-        host_state::{self, ExtensionHost, HostState},
-        rules,
-    },
-};
+use crate::extensions::host_state::{self, ExtensionHost};
 
 mod codex;
 mod document;
@@ -103,6 +97,8 @@ pub struct CodexSettings {
     pub shell_environment_inherit: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub windows_sandbox: Option<String>,
+    /// 规则内容只用于读取预览；规则写入由扩展安装路径独占。
+    #[serde(skip_deserializing)]
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rules: Option<String>,
     pub features: CodexFeatures,
@@ -125,7 +121,7 @@ impl Default for CodexSettings {
             network_access: Some(true),
             shell_environment_inherit: Some("all".to_string()),
             windows_sandbox: Some("unelevated".to_string()),
-            rules: Some(String::new()),
+            rules: None,
             features: CodexFeatures::default(),
         }
     }
@@ -170,13 +166,7 @@ pub fn save_user_settings(
     let host = ExtensionHost::from_client(client);
     let _lock = host_state::lock(home, host).map_err(|error| error.message)?;
     host_state::ensure_migrated_locked(home).map_err(|error| error.message)?;
-    let targets = agent_rule_targets(&[client], home);
-    let rules_changed = settings_rules(settings).is_some_and(|rules| {
-        targets
-            .iter()
-            .any(|target| fs::read_to_string(target).unwrap_or_default() != rules)
-    });
-    let changed = match (settings, connection) {
+    match (settings, connection) {
         (AgentSettings::CodexCli(settings), None) => {
             codex::save_codex_settings(home, settings, None)
         }
@@ -190,26 +180,7 @@ pub fn save_user_settings(
             codex::save_codex_settings(home, &settings.0, Some(connection))
         }
         _ => Err("智能体设置与接入配置不匹配".to_string()),
-    };
-    let changed = changed?;
-    if rules_changed {
-        clear_rule_states(home, client, &targets)?;
     }
-    Ok(changed || rules_changed)
-}
-
-fn clear_rule_states(
-    home: &Path,
-    client: AgentClient,
-    targets: &[std::path::PathBuf],
-) -> Result<(), String> {
-    let host = ExtensionHost::from_client(client);
-    let mut state = HostState::load_locked(home, host).map_err(|error| error.message)?;
-    state.ensure_writable().map_err(|error| error.message)?;
-    for target in targets {
-        rules::forget(&mut state.rules, target);
-    }
-    host_state::write_rules(home, host, &state.rules).map_err(|error| error.message)
 }
 
 impl AgentSettings {
@@ -218,12 +189,5 @@ impl AgentSettings {
             Self::CodexCli(_) => AgentClient::CodexCli,
             Self::ChatGpt(_) => AgentClient::ChatGpt,
         }
-    }
-}
-
-fn settings_rules(settings: &AgentSettings) -> Option<&str> {
-    match settings {
-        AgentSettings::CodexCli(settings) => settings.rules.as_deref(),
-        AgentSettings::ChatGpt(settings) => settings.0.rules.as_deref(),
     }
 }

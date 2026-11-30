@@ -10,6 +10,14 @@ export type AgentEndpointLinks = {
 };
 
 /**
+ * 设置同步只写连接和运行参数；规则由扩展安装路径独占。
+ */
+export function agentSettingsForSave(settings: CodexSettings) {
+  const { endpointName, baseUrl, rules, ...payload } = settings;
+  return payload;
+}
+
+/**
  * 找出这个宿主当前引用的接入点。
  *
  * 优先用本地记录（改名、重置 Token 也认得出）；没有记录时按接入点名认领一次。

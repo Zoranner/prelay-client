@@ -11,6 +11,7 @@ import { agentClientDefinitions } from "~/utils/agent/client";
 import { modelCatalogEntry, useModelCatalog } from "~/stores/modelCatalog";
 import { normalizeReasoningEffort } from "~/utils/model/reasoning";
 import {
+  agentSettingsForSave,
   agentModelFallback,
   linkedEndpoint,
   type AgentEndpointLinks,
@@ -134,7 +135,7 @@ export function useAgentSync() {
     relayUrl: string,
     client: AgentClient,
   ) {
-    const { endpointName, baseUrl, ...rest } = settings as CodexSettings;
+    const rest = agentSettingsForSave(settings as CodexSettings);
     const catalogModel = modelCatalogEntry(model);
     const reasoningEffort =
       catalogModel && "reasoning_efforts" in catalogModel
@@ -158,8 +159,7 @@ export function useAgentSync() {
 
   /** 保存设置时去掉连接字段：地址与 Key 由 connection 承载，不属于设置。 */
   function settingsPayload(settings: AgentSettings["settings"]) {
-    const { endpointName, baseUrl, ...rest } = settings as CodexSettings;
-    return rest;
+    return agentSettingsForSave(settings as CodexSettings);
   }
 
   async function sync(matches?: (endpointId: string) => boolean) {
