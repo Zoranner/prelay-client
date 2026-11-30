@@ -2,8 +2,8 @@
 defineOptions({ name: "EndpointList" });
 
 import { Button, Table, TagGroup } from "@stellar/ui";
-import type { EndpointModel, RelayEndpoint } from "~/types/relay";
-import { modelCatalogLabel } from "~/stores/modelCatalog";
+import type { RelayEndpoint } from "~/types/relay";
+import { groupEndpointModels } from "~/utils/model/endpoints";
 
 type EndpointRow = RelayEndpoint & Record<string, unknown>;
 
@@ -37,15 +37,8 @@ function maskToken(token: string) {
   return `${token.slice(0, 6)}...${token.slice(-4)}`;
 }
 
-function modelLabel(model: EndpointModel) {
-  return (
-    model.display_name?.trim() ||
-    modelCatalogLabel(model.model_name || model.upstream_model)
-  );
-}
-
 function modelLabels(row: EndpointRow) {
-  return row.models.map(modelLabel);
+  return groupEndpointModels(row.models).map((group) => group.displayName);
 }
 </script>
 

@@ -244,6 +244,6 @@ test("接入点模型显示目录或服务端显示名并保留模型 ID", () =>
   expect(endpointForm).toContain("modelCatalogLabel");
   expect(endpointForm).toContain("model.display_name");
   expect(endpointForm).not.toContain("model_name: upstream_model");
-  expect(endpointList).toContain("model.display_name");
-  expect(endpointList).toContain("modelCatalogLabel");
+  expect(endpointList).toContain("groupEndpointModels(row.models)");
+  expect(endpointList).toContain("group.displayName");
 });
