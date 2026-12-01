@@ -13,6 +13,10 @@ pub struct NativeState {
     pub agent_endpoint_links: AgentEndpointLinksStore,
     pub registration_gate: RegistrationGate,
     pub credential_lifecycle_gate: tokio::sync::RwLock<()>,
+    /// 扩展对账的进行中状态；列表投影和导航角标都读它。
+    pub extension_sync: crate::extensions::sync_state::ExtensionSyncState,
+    /// 服务地址保存或连接成功后唤醒扩展检查，让首次策略同步不必等到下一个周期。
+    pub relay_settings_changed: tokio::sync::Notify,
 }
 
 impl NativeState {
@@ -35,6 +39,8 @@ impl NativeState {
             ),
             registration_gate: RegistrationGate::default(),
             credential_lifecycle_gate: tokio::sync::RwLock::new(()),
+            extension_sync: Default::default(),
+            relay_settings_changed: tokio::sync::Notify::new(),
         }
     }
 }

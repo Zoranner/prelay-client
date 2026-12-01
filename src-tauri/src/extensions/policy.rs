@@ -1,17 +1,14 @@
 use std::{collections::BTreeMap, path::Path};
 
-use prelay_protocol::{
-    CatalogKind, ExtensionArtifactSummary, ExtensionInstallBundle, ExtensionKind, ExtensionPolicy,
-    ExtensionSummary,
-};
+use futures_util::stream::{self, StreamExt};
+use prelay_protocol::{CatalogKind, ExtensionInstallBundle, ExtensionPolicy, ExtensionSummary};
 
 use super::{
     catalog::load_summaries,
     hooks,
     host_state::{ArtifactHealth, ExtensionHost, HostState, PluginArtifact, PluginState},
-    install::{install_prepared_bundle, validate_package_bundle},
     mcp,
-    model::{ExtensionPackage, HookReviewItem},
+    model::{ExtensionPackage, SyncPhase},
     skills,
 };
 use crate::{
@@ -21,60 +18,40 @@ use crate::{
     NativeState,
 };
 
-#[derive(Debug, Default, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PolicyOutcome {
-    pub installed: Vec<String>,
-    pub pending: Vec<PolicyPending>,
-    pub skipped: Vec<PolicySkip>,
-    pub failed: Vec<PolicyFailure>,
-    pub warnings: Vec<String>,
-    pub review: Vec<HookReviewItem>,
-    pub error: Option<PolicyFailure>,
-}
+mod execute;
+mod gate;
+mod outcome;
 
-#[derive(Debug, Clone, Copy, serde::Serialize)]
-#[serde(rename_all = "lowercase")]
-pub enum PolicyPendingAction {
-    Install,
-    Uninstall,
-}
+#[cfg(test)]
+pub(crate) use execute::{execute, execute_with_progress};
+pub use outcome::{PolicyFailure, PolicyOutcome, PolicySkip};
 
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PolicyPending {
-    pub name: String,
-    pub version: String,
-    pub action: PolicyPendingAction,
-    pub policy: ExtensionPolicy,
-    pub artifacts: Vec<ExtensionArtifactSummary>,
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PolicySkip {
-    pub name: String,
-    pub reason: String,
-}
-
-#[derive(Debug, Clone, serde::Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PolicyFailure {
-    pub name: String,
-    pub code: String,
-    pub message: String,
-}
+use execute::{install_phase, uninstall_phase};
+use outcome::failure;
 
 #[derive(Debug, Default)]
 pub(crate) struct PolicyPlan {
+    pub auto_uninstall: Vec<String>,
     pub auto_install: Vec<ExtensionPackage>,
-    pub pending_install: Vec<ExtensionPackage>,
-    pub pending_uninstall: Vec<ExtensionPackage>,
     pub skip: Vec<PolicySkip>,
     pub failures: Vec<PolicyFailure>,
+    reasons: BTreeMap<String, InstallReason>,
 }
 
-static SYNC_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+/// 自动安装的原因，决定同一轮对账内的执行顺序。
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+enum InstallReason {
+    /// 缺失的必装包。
+    #[default]
+    Required,
+    /// 同版本但制品缺失、损坏或缺少文件摘要。
+    Repair,
+    /// 版本或提交落后。
+    Update,
+}
+
+/// 同时下载的安装包数量；Gitea 与企业代理都可能限流，不宜过高。
+const DOWNLOAD_CONCURRENCY: usize = 3;
 
 pub(crate) fn plan(
     home: &Path,
@@ -86,103 +63,143 @@ pub(crate) fn plan(
     let mut plan = PolicyPlan::default();
     for package in packages {
         match package.policy {
-            ExtensionPolicy::Normal => {}
+            ExtensionPolicy::Normal => {
+                plan_normal(home, &state, package, clients, &mut plan)?;
+            }
             ExtensionPolicy::Deprecated => {
-                let Some(record) = state
-                    .plugins
-                    .iter()
-                    .find(|plugin| plugin.name == package.name)
-                else {
-                    plan.skip.push(PolicySkip {
-                        name: package.name.clone(),
-                        reason: "not-installed".to_string(),
-                    });
-                    continue;
-                };
-                if state.is_conflicted(&package.name) {
-                    plan.failures.push(PolicyFailure {
-                        name: package.name.clone(),
-                        code: "local_extensions_conflict".to_string(),
-                        message: "扩展状态存在归属冲突，未自动卸载。".to_string(),
-                    });
-                    continue;
-                }
-                if state.readonly {
-                    plan.failures.push(PolicyFailure {
-                        name: package.name.clone(),
-                        code: "local_extensions_readonly".to_string(),
-                        message: "扩展状态处于只读模式，未自动卸载。".to_string(),
-                    });
-                    continue;
-                }
-                if record.state == PluginState::Installing {
-                    plan.failures.push(PolicyFailure {
-                        name: package.name.clone(),
-                        code: "local_extensions_error".to_string(),
-                        message: "扩展安装未完成，未自动卸载。".to_string(),
-                    });
-                    continue;
-                }
-                plan.pending_uninstall.push(package.clone());
+                plan_deprecated(&state, package, &mut plan);
             }
             ExtensionPolicy::Required => {
-                if state.is_conflicted(&package.name) {
-                    plan.failures.push(PolicyFailure {
-                        name: package.name.clone(),
-                        code: "local_extensions_conflict".to_string(),
-                        message: "扩展状态存在归属冲突，未自动安装。".to_string(),
-                    });
-                    continue;
-                }
-                if clients.is_empty() {
-                    plan.skip.push(PolicySkip {
-                        name: package.name.clone(),
-                        reason: "no-client".to_string(),
-                    });
-                    continue;
-                }
-                let needs_install = required_needs_install(home, &state, package)?;
-                if needs_install && state.readonly {
-                    plan.failures.push(PolicyFailure {
-                        name: package.name.clone(),
-                        code: "local_extensions_readonly".to_string(),
-                        message: "扩展状态处于只读模式，未自动安装。".to_string(),
-                    });
-                    continue;
-                }
-                if needs_install {
-                    if auto_installable(package) {
-                        plan.auto_install.push(package.clone());
-                    } else {
-                        plan.pending_install.push(package.clone());
-                    }
-                } else {
-                    plan.skip.push(PolicySkip {
-                        name: package.name.clone(),
-                        reason: "up-to-date".to_string(),
-                    });
-                }
+                plan_required(home, &state, package, clients, &mut plan)?;
             }
         }
     }
-    plan.pending_uninstall
-        .sort_by(|left, right| left.name.cmp(&right.name));
-    plan.auto_install
-        .sort_by(|left, right| left.name.cmp(&right.name));
-    plan.pending_install
-        .sort_by(|left, right| left.name.cmp(&right.name));
+    plan.auto_uninstall.sort();
+    plan.auto_install.sort_by(|left, right| {
+        plan.reasons
+            .get(&left.name)
+            .cmp(&plan.reasons.get(&right.name))
+            .then_with(|| left.name.cmp(&right.name))
+    });
     Ok(plan)
 }
 
-fn auto_installable(package: &ExtensionPackage) -> bool {
-    !package.artifacts.is_empty()
-        && package
-            .artifacts
-            .iter()
-            .all(|artifact| artifact.kind == ExtensionKind::Skill)
+fn plan_deprecated(state: &HostState, package: &ExtensionPackage, plan: &mut PolicyPlan) {
+    if state
+        .plugins
+        .iter()
+        .all(|plugin| plugin.name != package.name)
+    {
+        plan.skip.push(PolicySkip {
+            name: package.name.clone(),
+            reason: "not-installed".to_string(),
+        });
+        return;
+    }
+    if state.is_conflicted(&package.name) {
+        plan.failures.push(PolicyFailure {
+            name: package.name.clone(),
+            code: "local_extensions_conflict".to_string(),
+            message: "扩展状态存在归属冲突，未自动卸载。".to_string(),
+        });
+        return;
+    }
+    if state.readonly {
+        plan.failures.push(PolicyFailure {
+            name: package.name.clone(),
+            code: "local_extensions_readonly".to_string(),
+            message: "扩展状态处于只读模式，未自动卸载。".to_string(),
+        });
+        return;
+    }
+    plan.auto_uninstall.push(package.name.clone());
 }
 
-fn required_needs_install(
+fn plan_required(
+    home: &Path,
+    state: &HostState,
+    package: &ExtensionPackage,
+    clients: &[AgentClient],
+    plan: &mut PolicyPlan,
+) -> Result<(), ClientError> {
+    plan_install_if_needed(home, state, package, clients, plan)
+}
+
+fn plan_normal(
+    home: &Path,
+    state: &HostState,
+    package: &ExtensionPackage,
+    clients: &[AgentClient],
+    plan: &mut PolicyPlan,
+) -> Result<(), ClientError> {
+    if state
+        .plugins
+        .iter()
+        .all(|plugin| plugin.name != package.name)
+    {
+        return Ok(());
+    }
+    plan_install_if_needed(home, state, package, clients, plan)
+}
+
+fn plan_install_if_needed(
+    home: &Path,
+    state: &HostState,
+    package: &ExtensionPackage,
+    clients: &[AgentClient],
+    plan: &mut PolicyPlan,
+) -> Result<(), ClientError> {
+    if state.is_conflicted(&package.name) {
+        plan.failures.push(PolicyFailure {
+            name: package.name.clone(),
+            code: "local_extensions_conflict".to_string(),
+            message: "扩展状态存在归属冲突，未自动更新。".to_string(),
+        });
+        return Ok(());
+    }
+    if clients.is_empty() {
+        plan.skip.push(PolicySkip {
+            name: package.name.clone(),
+            reason: "no-client".to_string(),
+        });
+        return Ok(());
+    }
+    let needs_install = needs_update(home, state, package)?;
+    if !needs_install {
+        plan.skip.push(PolicySkip {
+            name: package.name.clone(),
+            reason: "up-to-date".to_string(),
+        });
+        return Ok(());
+    }
+    if state.readonly {
+        plan.failures.push(PolicyFailure {
+            name: package.name.clone(),
+            code: "local_extensions_readonly".to_string(),
+            message: "扩展状态处于只读模式，未自动更新。".to_string(),
+        });
+        return Ok(());
+    }
+    let reason = install_reason(state, package);
+    plan.reasons.insert(package.name.clone(), reason);
+    plan.auto_install.push(package.clone());
+    Ok(())
+}
+
+fn install_reason(state: &HostState, package: &ExtensionPackage) -> InstallReason {
+    let Some(record) = state.plugin(&package.name) else {
+        return InstallReason::Required;
+    };
+    if record.state != PluginState::Installed
+        || record.version != package.version
+        || record.commit_sha != package.commit_sha
+    {
+        return InstallReason::Update;
+    }
+    InstallReason::Repair
+}
+
+fn needs_update(
     home: &Path,
     state: &HostState,
     package: &ExtensionPackage,
@@ -197,111 +214,67 @@ fn required_needs_install(
         return Ok(true);
     }
     for artifact in &record.artifacts {
-        let present = match artifact {
+        let managed = match artifact {
             PluginArtifact::Skill {
                 target,
                 names,
                 files,
                 ..
-            } => skills::health(Path::new(target), names, files) != ArtifactHealth::Missing,
+            } => {
+                // 旧记录没有文件摘要，只能确认目录存在；安排一次修复把摘要补齐。
+                !files.is_empty()
+                    && skills::health(Path::new(target), names, files) == ArtifactHealth::Managed
+            }
             PluginArtifact::Mcp {
                 server_name,
                 manifest_hash,
                 ..
-            } => mcp::health(home, server_name, manifest_hash)? != ArtifactHealth::Managed,
-            PluginArtifact::Hook { handler_hash, .. } => hooks::handlers(home)?
-                .iter()
-                .any(|handler| &handler.hash == handler_hash),
+            } => mcp::health(home, server_name, manifest_hash)? == ArtifactHealth::Managed,
+            PluginArtifact::Hook {
+                event,
+                matcher,
+                handler_hash,
+                ..
+            } => {
+                hooks::health(home, event, matcher.as_deref(), handler_hash)?
+                    == ArtifactHealth::Managed
+            }
         };
-        if !present {
+        if !managed {
             return Ok(true);
         }
     }
     Ok(false)
 }
 
-#[cfg(test)]
-pub(crate) fn execute(
+/// 对账入口：计算差异、按顺序执行，并按包发布阶段。
+///
+/// 同一时刻只允许一轮对账。等待期间如果已有成功的对账完成，直接返回空结果：
+/// 那一轮的结果已经通过事件上报，调用方不需要再跑一次，也不应该重复提示。
+pub async fn reconcile(
     home: &Path,
-    plan: &PolicyPlan,
-    clients: &[AgentClient],
-    bundles: &BTreeMap<String, ExtensionInstallBundle>,
-) -> PolicyOutcome {
-    let mut outcome = PolicyOutcome {
-        skipped: plan.skip.clone(),
-        failed: plan.failures.clone(),
-        pending: pending_from_plan(plan),
-        ..PolicyOutcome::default()
+    state: &NativeState,
+    progress: &(dyn Fn(&str, SyncPhase) + Send + Sync),
+) -> Result<PolicyOutcome, ClientError> {
+    let run = || async {
+        let _session = state.extension_sync.session();
+        reconcile_locked(home, state, progress).await
     };
-    install_phase(home, &plan.auto_install, clients, bundles, &mut outcome);
-    outcome
+    match gate::run(run, |result| result.is_ok()).await {
+        Some(result) => result,
+        None => Ok(PolicyOutcome::default()),
+    }
 }
 
-fn install_phase(
+async fn reconcile_locked(
     home: &Path,
-    packages: &[ExtensionPackage],
-    clients: &[AgentClient],
-    bundles: &BTreeMap<String, ExtensionInstallBundle>,
-    outcome: &mut PolicyOutcome,
-) {
-    for package in packages {
-        let Some(bundle) = bundles.get(&package.name) else {
-            outcome.failed.push(PolicyFailure {
-                name: package.name.clone(),
-                code: "extension_bundle_missing".to_string(),
-                message: "安装包未下载。".to_string(),
-            });
-            continue;
-        };
-        if let Err(error) = validate_package_bundle(package, bundle) {
-            outcome.failed.push(failure(&package.name, &error));
-            continue;
-        }
-        match install_prepared_bundle(home, bundle, clients, false) {
-            Ok(prepared) => {
-                outcome.installed.push(package.name.clone());
-                outcome.review.extend(prepared.review);
-                if let Some(warning) = prepared.trust_warning {
-                    outcome.warnings.push(warning);
-                }
-            }
-            Err(error) => outcome.failed.push(failure(&package.name, &error)),
-        }
-    }
-}
-
-fn failure(name: &str, error: &ClientError) -> PolicyFailure {
-    PolicyFailure {
-        name: name.to_string(),
-        code: error.code().to_string(),
-        message: error.message.clone(),
-    }
-}
-
-fn pending_from_plan(plan: &PolicyPlan) -> Vec<PolicyPending> {
-    plan.pending_install
-        .iter()
-        .map(|package| pending(package, PolicyPendingAction::Install))
-        .chain(
-            plan.pending_uninstall
-                .iter()
-                .map(|package| pending(package, PolicyPendingAction::Uninstall)),
-        )
-        .collect()
-}
-
-fn pending(package: &ExtensionPackage, action: PolicyPendingAction) -> PolicyPending {
-    PolicyPending {
-        name: package.name.clone(),
-        version: package.version.clone(),
-        action,
-        policy: package.policy,
-        artifacts: package.artifacts.clone(),
-    }
-}
-
-pub async fn sync(home: &Path, state: &NativeState) -> Result<PolicyOutcome, ClientError> {
-    let _guard = SYNC_LOCK.lock().await;
+    state: &NativeState,
+    progress: &(dyn Fn(&str, SyncPhase) + Send + Sync),
+) -> Result<PolicyOutcome, ClientError> {
+    let emit = |name: &str, phase: SyncPhase| {
+        state.extension_sync.set(name, phase);
+        progress(name, phase);
+    };
     let clients = installed_agent_clients();
     let host = ExtensionHost::from_clients(&clients).unwrap_or(ExtensionHost::Codex);
     let summaries: Vec<ExtensionSummary> = {
@@ -320,48 +293,85 @@ pub async fn sync(home: &Path, state: &NativeState) -> Result<PolicyOutcome, Cli
             install_action: Default::default(),
             installed_clients: Vec::new(),
             policy: summary.policy,
+            sync_phase: None,
         })
         .collect::<Vec<_>>();
-    let mut planned = plan(home, host, &packages, &clients)?;
-    let mut outcome = PolicyOutcome {
-        skipped: planned.skip.clone(),
-        failed: planned.failures.clone(),
-        pending: pending_from_plan(&planned),
-        ..PolicyOutcome::default()
-    };
-    let mut bundles = BTreeMap::new();
-    let mut failures = Vec::new();
+    let planned = plan(home, host, &packages, &clients)?;
+    for name in &planned.auto_uninstall {
+        emit(name, SyncPhase::Queued);
+    }
     for package in &planned.auto_install {
-        match fetch_bundle(state, package).await {
+        emit(&package.name, SyncPhase::Queued);
+    }
+    let mut outcome = uninstall_phase(home, host, &planned, &emit);
+    let requests = planned
+        .auto_install
+        .iter()
+        .map(|package| (package.name.clone(), package.version.clone()))
+        .collect::<Vec<_>>();
+    // 下载并发进行，安装仍在宿主锁内逐个执行。
+    let downloads = fetch_bundles(requests, DOWNLOAD_CONCURRENCY, |name, version| {
+        let report = &emit;
+        async move {
+            report(&name, SyncPhase::Downloading);
+            fetch_bundle_version(state, &name, &version).await
+        }
+    })
+    .await;
+    let mut bundles = BTreeMap::new();
+    for (name, result) in downloads {
+        match result {
             Ok(bundle) => {
-                bundles.insert(package.name.clone(), bundle);
+                bundles.insert(name, bundle);
             }
-            Err(error) => failures.push(failure(&package.name, &error)),
+            Err(error) => {
+                outcome.failed.push(failure(&name, &error));
+                emit(&name, SyncPhase::Failed);
+            }
         }
     }
-    planned
+    // 下载失败的包已在下载阶段记录；安装阶段只处理已拿到安装包的包。
+    let installable = planned
         .auto_install
-        .retain(|package| bundles.contains_key(&package.name));
-    outcome.failed.extend(failures);
-    install_phase(
-        home,
-        &planned.auto_install,
-        &clients,
-        &bundles,
-        &mut outcome,
-    );
+        .iter()
+        .filter(|package| bundles.contains_key(&package.name));
+    install_phase(home, installable, &clients, &bundles, &mut outcome, &emit);
+    outcome
+        .failed
+        .sort_by(|left, right| left.name.cmp(&right.name));
     Ok(outcome)
 }
 
-async fn fetch_bundle(
+/// 有上限并发地下载安装包；结果按完成先后返回。
+pub(super) async fn fetch_bundles<F, Fut>(
+    requests: Vec<(String, String)>,
+    limit: usize,
+    fetch: F,
+) -> Vec<(String, Result<ExtensionInstallBundle, ClientError>)>
+where
+    F: Fn(String, String) -> Fut + Sync,
+    Fut: std::future::Future<Output = Result<ExtensionInstallBundle, ClientError>> + Send,
+{
+    stream::iter(requests)
+        .map(|(name, version)| {
+            let result_name = name.clone();
+            let fetched = fetch(name, version);
+            async move { (result_name, fetched.await) }
+        })
+        .buffer_unordered(limit)
+        .collect()
+        .await
+}
+
+async fn fetch_bundle_version(
     state: &NativeState,
-    package: &ExtensionPackage,
+    name: &str,
+    version: &str,
 ) -> Result<ExtensionInstallBundle, ClientError> {
     let client = authenticated_api(state).await?;
     client
         .get(&format!(
-            "/api/extensions/{}/versions/{}/install",
-            package.name, package.version
+            "/api/extensions/{name}/versions/{version}/install"
         ))
         .await
 }

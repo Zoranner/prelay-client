@@ -6,11 +6,10 @@ use prelay_protocol::{
 };
 
 use super::{
-    host_state::{ArtifactHealth, ExtensionHost, HostState, PluginArtifact, PluginState},
+    host_state::{ArtifactHealth, ExtensionHost, HostState, PluginState},
     install::{install_prepared_bundle, validate_package_bundle},
-    mcp,
     model::{ExtensionCatalogSnapshot, ExtensionInstallAction, ExtensionPackage},
-    rules, skills,
+    rules,
 };
 use crate::{
     agents::{agent_rule_targets_with_clients, AgentClient},
@@ -33,9 +32,13 @@ pub async fn list_extensions(
     let host = ExtensionHost::from_clients(&clients).unwrap_or(ExtensionHost::Codex);
     let host_state = HostState::load(home, host)?;
     for package in &mut packages {
-        let status = package_installation_status(home, &host_state, &clients, package)?;
-        package.install_action = status.0;
-        package.installed_clients = status.1;
+        let (action, installed) = match package.catalog_kind {
+            CatalogKind::Rule => rule_status(home, &host_state, &clients, package)?,
+            CatalogKind::Plugin => plugin_status(&host_state, &clients, package),
+        };
+        package.install_action = action;
+        package.installed_clients = installed;
+        package.sync_phase = state.extension_sync.phase(&package.name);
     }
     Ok(ExtensionCatalogSnapshot { packages })
 }
@@ -57,6 +60,7 @@ pub(crate) fn packages_from_summaries(
             install_action: ExtensionInstallAction::Install,
             installed_clients: Vec::new(),
             policy: summary.policy,
+            sync_phase: None,
         })
         .collect()
 }
@@ -110,15 +114,18 @@ pub async fn read_extension_readme(
         .map_err(|_| ClientError::new("invalid_response", "extension README is not UTF-8"))
 }
 
-pub async fn update_all_extensions(
+/// 规则包跟随目录自动更新；插件的更新由对账统一处理。
+pub async fn update_all_rules(
     home: &Path,
     state: &NativeState,
-    catalog_kind: CatalogKind,
 ) -> Result<super::model::ExtensionInstallResult, ClientError> {
-    let mut catalog = list_extensions(home, state, catalog_kind).await?;
-    catalog
-        .packages
-        .retain(|package| package.install_action == ExtensionInstallAction::Update);
+    let mut catalog = list_extensions(home, state, CatalogKind::Rule).await?;
+    catalog.packages.retain(|package| {
+        matches!(
+            package.install_action,
+            ExtensionInstallAction::Update | ExtensionInstallAction::Partial
+        )
+    });
     if catalog.packages.is_empty() {
         return Ok(super::model::ExtensionInstallResult {
             message: "没有可更新扩展。".to_string(),
@@ -140,7 +147,7 @@ pub async fn update_all_extensions(
                 .await?
         };
         validate_package_bundle(&package, &bundle)?;
-        let outcome = install_prepared_bundle(home, &bundle, &package.installed_clients, false)?;
+        let outcome = install_prepared_bundle(home, &bundle, &package.installed_clients, true)?;
         if let Some(warning) = outcome.trust_warning {
             warnings.push(warning);
         }
@@ -152,57 +159,19 @@ pub async fn update_all_extensions(
     })
 }
 
-fn package_installation_status(
-    home: &Path,
+/// 插件只分未安装和已安装；损坏与版本落后由对账修复，不在列表里另立状态。
+fn plugin_status(
     state: &HostState,
     clients: &[AgentClient],
     package: &ExtensionPackage,
-) -> Result<(ExtensionInstallAction, Vec<AgentClient>), ClientError> {
-    if package.catalog_kind == CatalogKind::Rule {
-        return rule_status(home, state, clients, package);
-    }
+) -> (ExtensionInstallAction, Vec<AgentClient>) {
     let Some(record) = state.plugin(&package.name) else {
-        return Ok((ExtensionInstallAction::Install, Vec::new()));
+        return (ExtensionInstallAction::Install, Vec::new());
     };
     if record.state != PluginState::Installed {
-        return Ok((ExtensionInstallAction::Partial, clients.to_vec()));
+        return (ExtensionInstallAction::Install, Vec::new());
     }
-    if record.version != package.version || record.commit_sha != package.commit_sha {
-        return Ok((ExtensionInstallAction::Update, clients.to_vec()));
-    }
-    let mut health = ArtifactHealth::Managed;
-    for artifact in &record.artifacts {
-        let current = match artifact {
-            PluginArtifact::Skill {
-                target,
-                names,
-                files,
-                ..
-            } => skills::health(Path::new(target), names, files),
-            PluginArtifact::Mcp {
-                server_name,
-                manifest_hash,
-                ..
-            } => mcp::health(home, server_name, manifest_hash)?,
-            PluginArtifact::Hook {
-                event,
-                matcher,
-                handler_hash,
-                ..
-            } => super::hooks::health(home, event, matcher.as_deref(), handler_hash)?,
-        };
-        if current != ArtifactHealth::Managed {
-            health = current;
-            break;
-        }
-    }
-    Ok((
-        match health {
-            ArtifactHealth::Managed => ExtensionInstallAction::Installed,
-            ArtifactHealth::Missing | ArtifactHealth::Modified => ExtensionInstallAction::Partial,
-        },
-        clients.to_vec(),
-    ))
+    (ExtensionInstallAction::Installed, clients.to_vec())
 }
 
 fn rule_status(
@@ -213,6 +182,7 @@ fn rule_status(
 ) -> Result<(ExtensionInstallAction, Vec<AgentClient>), ClientError> {
     let targets = agent_rule_targets_with_clients(clients, home);
     let mut installed = Vec::new();
+    let mut affected = Vec::new();
     let mut switchable = false;
     let mut action = ExtensionInstallAction::Install;
     for (client, target) in targets {
@@ -224,6 +194,7 @@ fn rule_status(
             switchable = true;
             continue;
         }
+        affected.push(client);
         if entry.state != PluginState::Installed {
             action = ExtensionInstallAction::Partial;
             continue;
@@ -238,6 +209,9 @@ fn rule_status(
             continue;
         }
         installed.push(client);
+    }
+    if action == ExtensionInstallAction::Partial {
+        return Ok((action, affected));
     }
     if !installed.is_empty() {
         action = ExtensionInstallAction::Installed;
@@ -258,7 +232,10 @@ mod tests {
     use crate::{
         agents::AgentClient,
         extensions::{
-            host_state::{hash_bytes, normalize_path, write_rules, RuleEntry, RuleState},
+            host_state::{
+                hash_bytes, normalize_path, write_plugin, write_rules, PluginArtifact,
+                PluginRecord, PluginState, RuleEntry, RuleState, PLUGIN_SCHEMA_VERSION,
+            },
             model::{ExtensionInstallAction, ExtensionPackage},
         },
     };
@@ -274,6 +251,7 @@ mod tests {
             install_action: ExtensionInstallAction::Install,
             installed_clients: Vec::new(),
             policy: ExtensionPolicy::Normal,
+            sync_phase: None,
         }
     }
 
@@ -314,6 +292,35 @@ mod tests {
     }
 
     #[test]
+    fn plugin_projection_reports_installed_when_the_catalog_moved_ahead() {
+        let directory = tempdir().unwrap();
+        let home = directory.path();
+        let record = PluginRecord {
+            schema_version: PLUGIN_SCHEMA_VERSION,
+            name: "kept".to_string(),
+            version: "v0.9.0".to_string(),
+            commit_sha: "abc".to_string(),
+            state: PluginState::Installed,
+            artifacts: vec![PluginArtifact::Skill {
+                target: normalize_path(&home.join(".agents").join("skills")),
+                names: vec!["kept".to_string()],
+                files: Vec::new(),
+            }],
+        };
+        write_plugin(home, ExtensionHost::Codex, &record).unwrap();
+        let state = HostState::load(home, ExtensionHost::Codex).unwrap();
+        let mut package = rule_package("kept");
+        package.catalog_kind = CatalogKind::Plugin;
+        package.version = "v1.0.0".to_string();
+        let clients = [AgentClient::CodexCli];
+
+        let (action, installed) = plugin_status(&state, &clients, &package);
+
+        assert_eq!(action, ExtensionInstallAction::Installed);
+        assert_eq!(installed, clients.to_vec());
+    }
+
+    #[test]
     fn another_rule_package_offers_a_switch() {
         let directory = tempdir().unwrap();
         let home = directory.path();
@@ -343,6 +350,34 @@ mod tests {
         let (action, installed) =
             rule_status(home, &state, &clients, &rule_package("alpha")).unwrap();
         assert_eq!(action, ExtensionInstallAction::Installed);
+        assert_eq!(installed, clients.to_vec());
+    }
+
+    #[test]
+    fn a_modified_rule_reports_its_installed_client() {
+        let directory = tempdir().unwrap();
+        let home = directory.path();
+        let target = home.join(".codex").join("AGENTS.md");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(&target, "# Edited\n").unwrap();
+        let mut rules = RuleState::default();
+        rules.targets.insert(
+            normalize_path(&target),
+            RuleEntry {
+                package: "alpha".to_string(),
+                version: "v1.0.0".to_string(),
+                commit_sha: "abc".to_string(),
+                content_hash: hash_bytes(b"# Original\n"),
+                state: PluginState::Installed,
+            },
+        );
+        write_rules(home, ExtensionHost::Codex, &rules).unwrap();
+        let state = HostState::load(home, ExtensionHost::Codex).unwrap();
+        let clients = [AgentClient::CodexCli];
+
+        let (action, installed) =
+            rule_status(home, &state, &clients, &rule_package("alpha")).unwrap();
+        assert_eq!(action, ExtensionInstallAction::Partial);
         assert_eq!(installed, clients.to_vec());
     }
 }

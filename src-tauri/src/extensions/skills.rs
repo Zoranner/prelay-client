@@ -44,7 +44,6 @@ pub(crate) fn preflight_skill_files(
 ) -> Result<SkillInstall, ClientError> {
     let contents = skill_install_contents(files)?;
     ensure_available(target_root, package, &contents.roots, overwrite, state)?;
-    ensure_unmodified(target_root, package, &contents.roots, overwrite, state)?;
     Ok(skill_install_plan(&contents))
 }
 
@@ -63,7 +62,6 @@ pub(super) fn install_skill_files(
     }
     let contents = skill_install_contents(files)?;
     ensure_available(target_root, package, &contents.roots, overwrite, state)?;
-    ensure_unmodified(target_root, package, &contents.roots, overwrite, state)?;
     let staging = skill_staging_root(target_root)?;
     let staged = (|| {
         for (source, content) in &contents.files {
@@ -263,106 +261,6 @@ fn ensure_available(
         }
     }
     Ok(())
-}
-
-fn ensure_unmodified(
-    target_root: &Path,
-    package: &str,
-    roots: &BTreeSet<String>,
-    overwrite: bool,
-    state: &HostState,
-) -> Result<(), ClientError> {
-    if overwrite {
-        return Ok(());
-    }
-    let target = normalize_path(target_root);
-    let previous = state
-        .plugin(package)
-        .into_iter()
-        .flat_map(|plugin| plugin.artifacts.iter())
-        .find_map(|artifact| match artifact {
-            PluginArtifact::Skill {
-                target: artifact_target,
-                files,
-                ..
-            } if artifact_target == &target => Some(files.as_slice()),
-            _ => None,
-        })
-        .unwrap_or(&[]);
-    if previous.is_empty() {
-        return Ok(());
-    }
-    for root in roots {
-        if skill_root_modified(target_root, root, previous)? {
-            return Err(ClientError::new(
-                "extension_target_exists",
-                "技能目录包含本机修改，确认后可覆盖安装。",
-            ));
-        }
-    }
-    Ok(())
-}
-
-fn skill_root_modified(
-    target_root: &Path,
-    root: &str,
-    previous: &[SkillFileHash],
-) -> Result<bool, ClientError> {
-    let prefix = format!("{root}/");
-    let expected = previous
-        .iter()
-        .filter(|file| file.path.starts_with(&prefix))
-        .map(|file| (file.path.clone(), file.hash.clone()))
-        .collect::<BTreeMap<_, _>>();
-    if expected.is_empty() {
-        return Ok(false);
-    }
-    let target = target_root.join(root);
-    if !target.exists() {
-        return Ok(false);
-    }
-    if target
-        .symlink_metadata()
-        .map_err(storage_error)?
-        .file_type()
-        .is_symlink()
-        || !target.is_dir()
-    {
-        return Ok(true);
-    }
-    walk_skill_root(target_root, &target, &expected)
-}
-
-fn walk_skill_root(
-    target_root: &Path,
-    current: &Path,
-    expected: &BTreeMap<String, String>,
-) -> Result<bool, ClientError> {
-    for entry in fs::read_dir(current).map_err(storage_error)? {
-        let entry = entry.map_err(storage_error)?;
-        let file_type = entry.file_type().map_err(storage_error)?;
-        if file_type.is_symlink() {
-            return Ok(true);
-        }
-        let path = entry.path();
-        if file_type.is_dir() {
-            if walk_skill_root(target_root, &path, expected)? {
-                return Ok(true);
-            }
-            continue;
-        }
-        let relative = path
-            .strip_prefix(target_root)
-            .map_err(|_| ClientError::new("local_extensions_error", "技能目录路径无法解析。"))?;
-        let key = relative.to_string_lossy().replace('\\', "/");
-        let Some(hash) = expected.get(&key) else {
-            return Ok(true);
-        };
-        if hash_bytes(&fs::read(&path).map_err(storage_error)?) != *hash {
-            return Ok(true);
-        }
-    }
-    Ok(false)
 }
 
 fn skill_install_contents(

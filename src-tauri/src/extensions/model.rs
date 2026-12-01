@@ -22,6 +22,9 @@ pub struct ExtensionPackage {
     pub installed_clients: Vec<AgentClient>,
     #[serde(default)]
     pub policy: prelay_protocol::ExtensionPolicy,
+    /// 当前对账阶段；没有进行中的动作时为 `None`。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sync_phase: Option<SyncPhase>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
@@ -33,6 +36,25 @@ pub enum ExtensionInstallAction {
     Update,
     Installed,
     Switch,
+}
+
+/// 对账单包阶段。界面只把排队映射为等待中，下载和应用映射为更新中。
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum SyncPhase {
+    #[default]
+    Queued,
+    Downloading,
+    Applying,
+    Done,
+    Failed,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SyncProgressEvent {
+    pub name: String,
+    pub phase: SyncPhase,
 }
 
 #[derive(Debug, Clone, Default, Serialize)]

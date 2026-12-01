@@ -10,7 +10,7 @@ use super::super::install::install_prepared_bundle;
 use super::{bundle, bundle_with_version, file};
 
 #[test]
-fn modified_mcp_requires_explicit_overwrite_on_reinstall() {
+fn modified_mcp_is_overwritten_on_reinstall() {
     let directory = tempdir().unwrap();
     let home = directory.path();
     let manifest = json!({
@@ -38,19 +38,14 @@ fn modified_mcp_requires_explicit_overwrite_on_reinstall() {
     let config = fs::read_to_string(&config_path).unwrap();
     fs::write(&config_path, config.replace("uvx", "other")).unwrap();
 
-    let error = install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap_err();
-    assert_eq!(error.code(), "extension_target_exists");
-    assert!(error.message.contains("filesystem"));
-    assert!(fs::read_to_string(&config_path).unwrap().contains("other"));
-
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], true).unwrap();
+    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
     let config = fs::read_to_string(&config_path).unwrap();
     assert!(config.contains("uvx"));
     assert!(!config.contains("other"));
 }
 
 #[test]
-fn update_does_not_remove_a_user_modified_mcp_entry() {
+fn update_removes_a_user_modified_mcp_entry() {
     let directory = tempdir().unwrap();
     let home = directory.path();
     let mcp_manifest = json!({
@@ -92,10 +87,8 @@ fn update_does_not_remove_a_user_modified_mcp_entry() {
             files: vec![file("skills/foo/SKILL.md", "# Foo v2\n")],
         }],
     );
-    let error =
-        install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap_err();
-    assert_eq!(error.code(), "extension_content_modified");
-    assert!(fs::read_to_string(&config_path)
+    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap();
+    assert!(!fs::read_to_string(&config_path)
         .unwrap()
         .contains("[mcp_servers.filesystem]"));
     assert_eq!(
@@ -106,6 +99,6 @@ fn update_does_not_remove_a_user_modified_mcp_entry() {
                 .join("SKILL.md")
         )
         .unwrap(),
-        "# Foo\n"
+        "# Foo v2\n"
     );
 }

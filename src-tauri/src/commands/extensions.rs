@@ -3,8 +3,8 @@ use std::path::PathBuf;
 use crate::{
     extensions::{
         install_extension, list_extensions, read_extension_readme, read_mcp_install_manifest,
-        uninstall_extension, update_all_extensions, CatalogKind, ExtensionCatalogSnapshot,
-        ExtensionInstallRequest, ExtensionInstallResult, ExtensionPackage, McpInstallPreview,
+        uninstall_extension, CatalogKind, ExtensionCatalogSnapshot, ExtensionInstallRequest,
+        ExtensionInstallResult, ExtensionPackage, McpInstallPreview, SyncProgressEvent, SYNC_EVENT,
     },
     relay::client::ClientError,
     NativeState,
@@ -51,20 +51,22 @@ pub async fn extensions_install(
 }
 
 #[tauri::command]
-pub async fn extensions_update_all(
-    state: tauri::State<'_, NativeState>,
-    kind: CatalogKind,
-) -> Result<ExtensionInstallResult, ClientError> {
-    let home = user_home()?;
-    update_all_extensions(&home, &state, kind).await
-}
-
-#[tauri::command]
 pub async fn extensions_policy_sync(
+    app: tauri::AppHandle,
     state: tauri::State<'_, NativeState>,
 ) -> Result<crate::extensions::PolicyOutcome, ClientError> {
     let home = user_home()?;
-    crate::extensions::sync_policies(&home, &state).await
+    let progress = |name: &str, phase| {
+        use tauri::Emitter;
+        let _ = app.emit(
+            SYNC_EVENT,
+            SyncProgressEvent {
+                name: name.to_string(),
+                phase,
+            },
+        );
+    };
+    crate::extensions::reconcile(&home, &state, &progress).await
 }
 
 #[tauri::command]

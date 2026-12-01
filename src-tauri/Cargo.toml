@@ -29,6 +29,7 @@ tauri-build = { version = "2", features = [] }
 atomic-write-file = "0.3.1"
 base64 = "0.22"
 fs2 = "0.4.3"
+futures-util = { version = "0.3", default-features = false, features = ["std"] }
 prelay-protocol = { path = "../crates/protocol" }
 rand = "0.8"
 reqwest = { version = "0.12", features = ["blocking", "json"] }
@@ -38,7 +39,7 @@ sha2 = "0.10"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-autostart = "2"
 tauri-plugin-single-instance = "2"
-tokio = { version = "1", features = ["sync", "time"] }
+tokio = { version = "1", features = ["rt", "sync", "time"] }
 toml = "0.8"
 toml_edit = "0.22"
 

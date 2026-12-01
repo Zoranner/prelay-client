@@ -2825,6 +2825,7 @@ dependencies = [
  "atomic-write-file",
  "base64 0.22.1",
  "fs2",
+ "futures-util",
  "prelay-protocol",
  "rand 0.8.7",
  "reqwest 0.12.28",

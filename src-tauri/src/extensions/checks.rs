@@ -4,7 +4,9 @@ use tauri::{AppHandle, Emitter, Manager, Runtime};
 
 use crate::{identity::windows::IdentitySource, relay::settings::RelaySettingsStore, NativeState};
 
-use super::{list_extensions, CatalogKind, ExtensionCatalogSnapshot};
+use super::{
+    list_extensions, CatalogKind, ExtensionCatalogSnapshot, SyncProgressEvent, SYNC_EVENT,
+};
 
 const UPDATE_CHECK_INTERVAL: Duration = Duration::from_secs(30 * 60);
 const CHECKED_KINDS: [CatalogKind; 2] = [CatalogKind::Rule, CatalogKind::Plugin];
@@ -20,7 +22,8 @@ struct CatalogEvent {
     snapshot: ExtensionCatalogSnapshot,
 }
 
-/// 扩展更新检查跟随进程，而不跟随页面：启动后立即检查一次，之后按固定间隔复查。
+/// 扩展更新检查跟随进程，而不跟随页面：启动后立即检查一次，之后按固定间隔复查；
+/// 服务地址保存或连接成功时立即补一次检查，避免首次策略同步等待整个周期。
 /// 规则与插件分别比对结果，只有发生变化的那一类才推送目录快照；
 /// 未配置服务地址或尚未注册身份时跳过。
 pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
@@ -31,20 +34,38 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
         let mut last_pushed: [Option<String>; CHECKED_KINDS.len()] = Default::default();
         let mut last_policy_error: Option<String> = None;
         let mut last_update_error: Option<String> = None;
-        let mut interval = tokio::time::interval(UPDATE_CHECK_INTERVAL);
+        let mut check_immediately = true;
         loop {
-            interval.tick().await;
+            if !check_immediately {
+                let state = app.state::<NativeState>();
+                // 等待下一个周期，或服务地址保存/连接成功后的立即唤醒。
+                let _ = tokio::time::timeout(
+                    UPDATE_CHECK_INTERVAL,
+                    state.relay_settings_changed.notified(),
+                )
+                .await;
+            }
+            check_immediately = false;
             let state = app.state::<NativeState>();
             // 未配置服务或身份不可读时不发起同步，避免把正常的未配置状态报成错误。
             if !sync_available(&state) {
                 continue;
             }
-            // 每个周期只同步一次，规则与插件的目录读取共用这次结果。
-            match crate::extensions::sync_policies(&home, &state).await {
+            // 每个周期只对账一次，进度逐包推送，规则与插件的目录读取共用这次结果。
+            let progress = |name: &str, phase| {
+                let _ = app.emit(
+                    SYNC_EVENT,
+                    SyncProgressEvent {
+                        name: name.to_string(),
+                        phase,
+                    },
+                );
+            };
+            match crate::extensions::reconcile(&home, &state, &progress).await {
                 Ok(outcome) => {
                     last_policy_error = None;
                     if !outcome.installed.is_empty()
-                        || !outcome.pending.is_empty()
+                        || !outcome.uninstalled.is_empty()
                         || !outcome.failed.is_empty()
                         || !outcome.warnings.is_empty()
                         || !outcome.review.is_empty()
@@ -69,9 +90,7 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
                 }
             }
             // 已安装的规则包跟随目录自动更新；切换只发生在用户安装其他规则时。
-            if let Err(error) =
-                crate::extensions::update_all_extensions(&home, &state, CatalogKind::Rule).await
-            {
+            if let Err(error) = crate::extensions::update_all_rules(&home, &state).await {
                 if !same_error(&last_update_error, &error) {
                     last_update_error = Some(error_signature(&error));
                     let _ = app.emit(

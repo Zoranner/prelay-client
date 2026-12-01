@@ -9,7 +9,7 @@ use super::super::{
     host_state::{ExtensionHost, HostState, PluginState},
     install::install_prepared_bundle,
 };
-use super::{bundle, file};
+use super::{bundle, bundle_with_version, file};
 
 #[test]
 fn refuses_to_replace_an_unmanaged_rule_without_overwrite() {
@@ -89,4 +89,31 @@ fn takes_over_another_rule_package() {
     let entry = state.rule_entry(&target).expect("规则记录应指向当前规则包");
     assert_eq!(entry.package, "personal-rules");
     assert_eq!(entry.state, PluginState::Installed);
+}
+
+#[test]
+fn updates_a_modified_rule_without_confirmation() {
+    let directory = tempdir().unwrap();
+    let home = directory.path();
+    let target = home.join(".codex").join("AGENTS.md");
+    let first = bundle(
+        "development-rules",
+        vec![ExtensionArtifact {
+            kind: ExtensionKind::Rule,
+            files: vec![file("AGENTS.md", "# First\n")],
+        }],
+    );
+    install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
+    fs::write(&target, "# Edited locally\n").unwrap();
+
+    let second = bundle_with_version(
+        "development-rules",
+        "v2.0.0",
+        vec![ExtensionArtifact {
+            kind: ExtensionKind::Rule,
+            files: vec![file("AGENTS.md", "# Second\n")],
+        }],
+    );
+    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap();
+    assert_eq!(fs::read_to_string(&target).unwrap(), "# Second\n");
 }
