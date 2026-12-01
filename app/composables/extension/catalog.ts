@@ -1,6 +1,7 @@
 import type {
   ExtensionCatalogKind,
   ExtensionCatalogSnapshot,
+  ExtensionSyncPhase,
 } from "~/types/relay";
 
 function emptyCatalog(): ExtensionCatalogSnapshot {
@@ -12,6 +13,19 @@ export const extensionCatalogKinds: ExtensionCatalogKind[] = ["rule", "plugin"];
 type CatalogState = Record<ExtensionCatalogKind, ExtensionCatalogSnapshot>;
 type LoadingState = Record<ExtensionCatalogKind, boolean>;
 type LoadedState = Record<ExtensionCatalogKind, boolean>;
+
+function isActivePhase(phase: ExtensionSyncPhase | null | undefined) {
+  return phase === "queued" || phase === "downloading" || phase === "applying";
+}
+
+// 角标只看列表中可见的包：没有一行处于等待、下载或应用阶段时不点亮。
+function hasActiveSync(catalogs: CatalogState) {
+  return extensionCatalogKinds.some((kind) =>
+    catalogs[kind].packages.some((extension) =>
+      isActivePhase(extension.syncPhase),
+    ),
+  );
+}
 
 function emptyCatalogs(): CatalogState {
   return {
@@ -34,6 +48,8 @@ export function useExtensionCatalog() {
     rule: false,
     plugin: false,
   }));
+  // 只有存在排队、下载或应用阶段时才为 true；导航角标读它。
+  const syncing = useState<boolean>("extension-catalog-syncing", () => false);
 
   async function load(kind: ExtensionCatalogKind, force = false) {
     if (loaded.value[kind] && !force) return;
@@ -50,6 +66,7 @@ export function useExtensionCatalog() {
         );
         if (requestGeneration === generation) {
           catalogs.value[kind] = snapshot;
+          syncing.value = hasActiveSync(catalogs.value);
           loaded.value[kind] = true;
         }
       } finally {
@@ -65,21 +82,20 @@ export function useExtensionCatalog() {
     return computed(() => catalogs.value[kind].packages);
   }
 
-  const updateCounts = computed<Record<ExtensionCatalogKind, number>>(() => ({
-    rule: updatePackageCount("rule"),
-    plugin: updatePackageCount("plugin"),
-  }));
-  const totalUpdateCount = computed(() =>
-    extensionCatalogKinds.reduce(
-      (total, kind) => total + updateCounts.value[kind],
-      0,
-    ),
-  );
-
-  function updatePackageCount(kind: ExtensionCatalogKind) {
-    return catalogs.value[kind].packages.filter(
-      (extension) => extension.installAction === "update",
-    ).length;
+  function applyProgress(name: string, phase: ExtensionSyncPhase) {
+    for (const kind of extensionCatalogKinds) {
+      const snapshot = catalogs.value[kind];
+      const index = snapshot.packages.findIndex(
+        (extension) => extension.name === name,
+      );
+      if (index < 0) continue;
+      const current = snapshot.packages[index];
+      if (!current) continue;
+      const packages = [...snapshot.packages];
+      packages[index] = { ...current, syncPhase: phase };
+      catalogs.value[kind] = { ...snapshot, packages };
+    }
+    syncing.value = hasActiveSync(catalogs.value);
   }
 
   function invalidate() {
@@ -88,6 +104,7 @@ export function useExtensionCatalog() {
     catalogs.value = emptyCatalogs();
     loaded.value = { rule: false, plugin: false };
     loading.value = { rule: false, plugin: false };
+    syncing.value = false;
   }
 
   function applySnapshot(
@@ -95,18 +112,19 @@ export function useExtensionCatalog() {
     snapshot: ExtensionCatalogSnapshot,
   ) {
     catalogs.value[kind] = snapshot;
+    syncing.value = hasActiveSync(catalogs.value);
     loaded.value[kind] = true;
   }
 
   return {
     applySnapshot,
+    applyProgress,
     catalogs,
     loaded,
     loading,
     load,
     packages,
-    totalUpdateCount,
-    updateCounts,
+    syncing,
     invalidate,
   };
 }

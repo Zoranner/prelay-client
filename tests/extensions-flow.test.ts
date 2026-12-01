@@ -53,9 +53,10 @@ test("扩展表格显示名称、版本和可复制的仓库地址", () => {
   expect(catalogTable).toContain("ph:clock");
   expect(catalogTable).toContain(".iconify");
   expect(catalogTable).toContain('semantic: "primary" as const');
-  expect(catalogTable).toContain(
-    'extension.installAction === "update" ? 0 : 1',
-  );
+  expect(catalogTable).toContain('row.syncPhase === "queued"');
+  expect(catalogTable).toContain('label: "等待中"');
+  expect(catalogTable).toContain('label: "更新中"');
+  expect(catalogTable).not.toContain("updateFirst");
   expect(catalogTable).toContain("<ExtensionInstallationScope");
   expect(
     catalogTable.indexOf('key: "installation", title: "安装状态"'),
@@ -88,18 +89,17 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
     '{ label: "扩展", path: "/extensions", icon: "ph:storefront" }',
   );
   expect(shell).toContain(
-    "v-if=\"item.path === '/extensions' && totalExtensionUpdates > 0\"",
+    "v-if=\"item.path === '/extensions' && extensionSyncing\"",
   );
   expect(sidebar).not.toContain("扩展");
   expect(sidebar).not.toContain("totalExtensionUpdates");
   expect(page).toContain("<ExtensionCatalogTable");
   expect(page).not.toContain("installTest");
   expect(page).not.toContain("extensions_mcp_test_package");
-  expect(page).toContain("extensionSection === 'plugin' &&");
-  expect(page).toContain('@click="updateAllExtensions"');
-  expect(page).toContain("updateExtensions(extensionPackages.value)");
-  expect(page).toContain('"更新中..." : "全部更新"');
-  expect(page).toContain('icon="ph:arrow-circle-down"');
+  expect(page).not.toContain("extensionSection === 'plugin' &&");
+  expect(page).not.toContain("updateAllExtensions");
+  expect(page).not.toContain("全部更新");
+  expect(page).not.toContain("batchUpdating");
   expect(page).not.toContain("可更新");
   expect(page).not.toContain("extension-update-hint");
   const headerActions =
@@ -113,12 +113,10 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
     page.match(
       /<div class="extension-library__toolbar">[\s\S]*?<\/div>/,
     )?.[0] ?? "";
-  expect(extensionToolbar).toContain('@click="updateAllExtensions"');
-  expect(extensionToolbar).toContain('icon="ph:arrow-circle-down"');
-  expect(extensionToolbar).toContain('class="extension-library__update"');
+  expect(extensionToolbar).toContain("<RadioGroup");
+  expect(extensionToolbar).not.toContain("updateAllExtensions");
   expect(extensionToolbar).not.toContain('semantic="primary"');
-  expect(page).toMatch(/\.extension-library__update \{[^}]*display: flex/);
-  expect(page).toMatch(/\.extension-library__update \{[^}]*flex: 0 0 auto/);
+  expect(page).not.toContain(".extension-library__update");
   expect(page).toContain("<ExtensionDetailDrawer");
   expect(page).toContain("<ExtensionInstallDrawer");
   expect(page).toContain("refreshClientStatuses");
@@ -168,7 +166,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
     "extensionCatalogKinds.map((kind) => catalog.load(kind))",
   );
   expect(installJobs).toContain('"extensions_install"');
-  expect(page).toContain(':disabled="batchUpdating"');
+  expect(page).not.toContain("batchUpdating");
   expect(source("composables/agent/itemActions.ts")).toContain(
     "agentUninstallTitle(item)",
   );
@@ -204,10 +202,10 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(installJobs).toContain("overwrite");
   expect(installJobs).toContain("if (jobs.value[name]) return");
   expect(installJobs).toContain("useState<Record<string, InstallJob>>");
-  expect(installJobs).toContain("async function updateAll");
-  expect(installJobs).toContain("runUpdateQueue(");
-  expect(installJobs).toContain('label: "等待中"');
-  expect(installJobs).toContain('setJob(extension, "更新中", true)');
+  expect(installJobs).not.toContain("async function updateAll");
+  expect(installJobs).not.toContain("runUpdateQueue(");
+  expect(installJobs).not.toContain('label: "等待中"');
+  expect(installJobs).toContain("async function install");
   expect(installDrawer).not.toContain("extensions_install");
   expect(installDrawer).not.toContain("mcpEnvironmentValues");
   expect(installDrawer).not.toContain("environment-values");
@@ -318,7 +316,7 @@ test("扩展页面独立于智能体工作区布局", () => {
   expect(page).not.toContain("agent-sidebar");
 });
 
-test("扩展目录只负责安装，弃用包的卸载只在策略确认中出现", () => {
+test("扩展目录只负责安装，弃用包由策略自动卸载", () => {
   const catalogTable = source("components/extensions/CatalogTable.vue");
   const page = source("pages/extensions.vue");
   const pluginList = source("components/agents/workspace/items/PluginList.vue");
@@ -341,8 +339,8 @@ test("扩展目录只负责安装，弃用包的卸载只在策略确认中出�
   expect(catalogTable).not.toContain("canUninstall");
   expect(catalogTable).not.toContain("uninstall");
   expect(page).not.toContain("uninstallExtension");
-  expect(page).toContain('invokeLocalCommand("extensions_uninstall"');
-  expect(page).toContain('title: "卸载弃用扩展"');
+  expect(page).not.toContain("extensions_uninstall");
+  expect(page).not.toContain("卸载弃用扩展");
   expect(localCommand).toContain('"extensions_uninstall"');
   expect(localCommand).not.toContain("extensions_hook_preview");
   expect(localCommand).not.toContain("extensions_skill_preview");
@@ -373,7 +371,8 @@ test("扩展更新检查跟随进程，前端只订阅结果并在导航提示",
     "utf8",
   );
 
-  expect(nativeChecks).toContain("tokio::time::interval");
+  expect(nativeChecks).toContain("tokio::time::timeout");
+  expect(nativeChecks).toContain("relay_settings_changed");
   expect(nativeChecks).toContain("UPDATE_CHECK_INTERVAL");
   expect(nativeChecks).toContain("extensions:catalog");
   expect(nativeChecks).toContain(
@@ -395,15 +394,19 @@ test("扩展更新检查跟随进程，前端只订阅结果并在导航提示",
   expect(stream).toContain("applySnapshot");
   expect(stream).not.toContain("setInterval");
   expect(catalog).toContain("function applySnapshot");
-  expect(catalog).toContain("totalUpdateCount");
+  expect(catalog).toContain("function applyProgress");
+  expect(catalog).toContain("syncing");
+  expect(catalog).not.toContain("totalUpdateCount");
   expect(catalog).toMatch(/"rule",\s*"plugin",?/);
   expect(sidebar).not.toContain("totalExtensionUpdates");
-  expect(shell).toContain("useExtensionCatalog().totalUpdateCount");
+  expect(shell).toContain("useExtensionCatalog().syncing");
   expect(shell).toContain("#badge");
   expect(shell).toContain(
-    "v-if=\"item.path === '/extensions' && totalExtensionUpdates > 0\"",
+    "v-if=\"item.path === '/extensions' && extensionSyncing\"",
   );
-  expect(shell).toContain("dashboard-nav-notice");
-  expect(shell).toContain("dot");
-  expect(shell).toContain('size="small"');
+  expect(shell).toContain("dashboard-nav-sync");
+  expect(shell).toContain('aria-label="正在同步扩展"');
+  expect(shell).not.toContain("dashboard-nav-notice");
+  expect(shell).not.toContain("totalExtensionUpdates");
+  expect(stream).toContain("EXTENSION_SYNC_EVENT");
 });

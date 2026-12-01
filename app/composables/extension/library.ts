@@ -18,9 +18,6 @@ export function useExtensionLibrary(options: ExtensionLibraryOptions) {
     () => catalog.catalogs.value[activeSection.value].packages,
   );
   const loading = computed(() => catalog.loading.value[activeSection.value]);
-  const updates = computed(
-    () => catalog.updateCounts.value[activeSection.value],
-  );
 
   function openDetails(extension: ExtensionCatalogPackage) {
     selected.value = extension;
@@ -55,6 +52,5 @@ export function useExtensionLibrary(options: ExtensionLibraryOptions) {
     selected,
     showDetails,
     showInstall,
-    updates,
   };
 }

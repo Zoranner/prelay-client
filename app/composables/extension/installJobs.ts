@@ -5,10 +5,6 @@ import type {
   ExtensionInstallResult,
 } from "~/types/relay";
 import { errorText, toRelayError } from "~/utils/errors";
-import {
-  runUpdateQueue,
-  type UpdateQueueResult,
-} from "~/utils/extension/updateQueue";
 
 type InstallJob = {
   label: string;
@@ -40,13 +36,10 @@ export function useExtensionInstallJobs() {
     "extension-install-jobs",
     () => ({}),
   );
-  const batchUpdating = useState<boolean>(
-    "extension-update-batch-running",
-    () => false,
-  );
   const { invokeLocalCommand } = useLocalCommand();
   const extensionCatalog = useExtensionCatalog();
   const notifications = useNotification();
+  const policyFeedback = useExtensionPolicyFeedback();
   const { confirm: confirmAction } = useConfirm();
   const activeJobs = computed<Record<string, InstallJob>>(() =>
     Object.fromEntries(
@@ -140,10 +133,11 @@ export function useExtensionInstallJobs() {
       } catch (caught) {
         const error = caught as { code?: string; message?: string };
         if (error.code === "extension_owned_by_other") {
-          notifications.error(
-            error.message ?? errorText(toRelayError(caught)),
-            { title: "扩展目标已被其他扩展包占用" },
-          );
+          policyFeedback.reportFailure({
+            name: request.package.name,
+            code: error.code,
+            message: error.message ?? errorText(toRelayError(caught)),
+          });
           await refreshCatalog(request.package);
           return false;
         }
@@ -169,93 +163,5 @@ export function useExtensionInstallJobs() {
     }
   }
 
-  function notifyUpdateResult(
-    results: UpdateQueueResult<ExtensionCatalogPackage>[],
-    warnings: string[],
-  ) {
-    const failures = results.filter((result) => result.error);
-    const updated = results.length - failures.length;
-    if (failures.length) {
-      const names = failures.map((result) => result.item.name).join("、");
-      const firstFailure = failures[0];
-      const detail = firstFailure
-        ? errorText(toRelayError(firstFailure.error))
-        : "";
-      const message = `${names} 更新失败。${detail}`;
-      if (updated > 0) {
-        notifications.warning(message, { title: "部分扩展更新失败" });
-      } else {
-        notifications.error(message, { title: "扩展更新失败" });
-      }
-    } else if (updated > 0) {
-      notifications.success(`已更新 ${updated} 个扩展。`);
-    }
-
-    if (warnings.length) {
-      notifications.warning([...new Set(warnings)].join(" "), {
-        title: "Hook 信任未写入",
-      });
-    }
-  }
-
-  async function updateAll(extensions: ExtensionCatalogPackage[]) {
-    if (batchUpdating.value) return;
-    const targets = extensions.filter(
-      (extension) =>
-        extension.installAction === "update" && !jobs.value[extension.name],
-    );
-    if (!targets.length) return;
-
-    batchUpdating.value = true;
-    const next = { ...jobs.value };
-    for (const extension of targets) {
-      next[extension.name] = {
-        label: "等待中",
-        running: false,
-      };
-    }
-    jobs.value = next;
-
-    const warnings: string[] = [];
-    try {
-      const results = await runUpdateQueue(
-        targets,
-        async (extension) => {
-          try {
-            const result = await run(
-              {
-                package: extension,
-                clients: extension.installedClients,
-              },
-              false,
-            );
-            if (result.warning) warnings.push(result.warning);
-          } finally {
-            await refreshCatalog(extension);
-            removeJob(extension.name);
-          }
-        },
-        {
-          onStart: (extension) => {
-            setJob(extension, "更新中", true);
-          },
-        },
-      );
-      await Promise.all(
-        [...new Set(targets.map((extension) => extension.catalogKind))].map(
-          refreshCatalogKind,
-        ),
-      );
-      notifyUpdateResult(results, warnings);
-    } catch (caught) {
-      notifications.error(errorText(toRelayError(caught)), {
-        title: "扩展更新失败",
-      });
-    } finally {
-      for (const extension of targets) removeJob(extension.name);
-      batchUpdating.value = false;
-    }
-  }
-
-  return { activeJobs, batchUpdating, install, updateAll };
+  return { activeJobs, install };
 }

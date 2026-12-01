@@ -308,6 +308,8 @@ export type ExtensionCatalogKind = "rule" | "plugin";
 export type ExtensionInstallAction =
   "install" | "partial" | "update" | "installed" | "switch";
 export type ExtensionPolicy = "normal" | "required" | "deprecated";
+export type ExtensionSyncPhase =
+  "queued" | "downloading" | "applying" | "done" | "failed";
 
 export interface ExtensionArtifactSummary {
   kind: ExtensionArtifactKind;
@@ -323,6 +325,7 @@ export interface ExtensionPackage {
   installAction: ExtensionInstallAction;
   installedClients: AgentClient[];
   policy: ExtensionPolicy;
+  syncPhase?: ExtensionSyncPhase | null;
 }
 export type ExtensionCatalogPackage = ExtensionPackage;
 export interface ExtensionCatalogSnapshot {
@@ -343,17 +346,9 @@ export interface ExtensionPolicySkip {
   name: string;
   reason: string;
 }
-export type ExtensionPolicyPendingAction = "install" | "uninstall";
-export interface ExtensionPolicyPending {
-  name: string;
-  version: string;
-  action: ExtensionPolicyPendingAction;
-  policy: ExtensionPolicy;
-  artifacts: ExtensionArtifactSummary[];
-}
 export interface ExtensionPolicyOutcome {
+  uninstalled: string[];
   installed: string[];
-  pending: ExtensionPolicyPending[];
   skipped: ExtensionPolicySkip[];
   failed: ExtensionPolicyFailure[];
   warnings: string[];

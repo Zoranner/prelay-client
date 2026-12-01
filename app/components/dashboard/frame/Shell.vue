@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: "DashboardShell" });
 
-import { Avatar, Badge, Sidebar, SidebarItem } from "@stellar/ui";
+import { Avatar, Icon, Sidebar, SidebarItem } from "@stellar/ui";
 import DashboardStatusbar from "~/components/dashboard/frame/Statusbar.vue";
 import { identityAvatarSrc } from "~/utils/ui/avatar";
 import type { BootstrapState } from "~/types/relay";
@@ -14,7 +14,7 @@ defineProps<{
 const route = useRoute();
 const { invokeCommand } = useRelayCommand();
 const { bootstrap, setBootstrap } = useRelayStore();
-const totalExtensionUpdates = useExtensionCatalog().totalUpdateCount;
+const extensionSyncing = useExtensionCatalog().syncing;
 const navigation = [
   { label: "仪表盘", path: "/", icon: "ph:squares-four" },
   { label: "供应商", path: "/providers", icon: "ph:plugs-connected" },
@@ -51,15 +51,15 @@ onMounted(async () => {
           :to="item.path"
         >
           <template
-            v-if="item.path === '/extensions' && totalExtensionUpdates > 0"
+            v-if="item.path === '/extensions' && extensionSyncing"
             #badge
           >
-            <Badge
-              class="dashboard-nav-notice"
-              dot
-              semantic="error"
-              size="small"
-              aria-label="有可更新的扩展"
+            <Icon
+              class="dashboard-nav-sync"
+              icon="ph:circle-notch"
+              size="16"
+              role="img"
+              aria-label="正在同步扩展"
             />
           </template>
         </SidebarItem>
@@ -128,10 +128,24 @@ onMounted(async () => {
   white-space: nowrap;
 }
 
-/* 导航项根节点是 relative，红点贴在选中区域右上角靠里一点，不依赖图标尺寸与排版。 */
-.dashboard-nav-notice {
+/* 导航项根节点是 relative，同步指示贴在选中区域右上角靠里一点，不依赖图标尺寸与排版。 */
+.dashboard-nav-sync {
   position: absolute;
   top: 6px;
   right: 6px;
+  color: var(--st-text-secondary);
+  animation: dashboard-nav-spin 800ms linear infinite;
+}
+
+@keyframes dashboard-nav-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-nav-sync {
+    animation: none;
+  }
 }
 </style>

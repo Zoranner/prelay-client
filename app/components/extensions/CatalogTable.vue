@@ -20,20 +20,23 @@ const notifications = useNotification();
 const showContents = computed(() =>
   props.packages.some((extension) => extension.artifacts.length > 0),
 );
-// 有更新的包先显示，避免用户在多页目录里寻找可更新项。
-const rows = computed(() => {
-  const updateFirst = (extension: ExtensionCatalogPackage) =>
-    extension.installAction === "update" ? 0 : 1;
-  return [...props.packages].sort(
-    (left, right) => updateFirst(left) - updateFirst(right),
-  );
-});
+// 顺序由服务端目录决定；行内状态只叠加对账阶段。
+const rows = computed(() => props.packages);
 
 function repositoryUrl(repository: string) {
   return repository;
 }
 
+function syncStatus(row: ExtensionCatalogPackage) {
+  if (row.syncPhase === "queued") return { icon: "ph:clock", label: "等待中" };
+  if (row.syncPhase === "downloading" || row.syncPhase === "applying")
+    return { icon: "ph:circle-notch", label: "更新中" };
+  return null;
+}
+
 function installAction(row: ExtensionCatalogPackage) {
+  const syncing = syncStatus(row);
+  if (syncing) return syncing;
   if (row.installAction === "update")
     return { icon: "ph:arrow-circle-down", label: "更新" };
   const installIcon =
@@ -69,7 +72,10 @@ function actionLabel(row: ExtensionCatalogPackage) {
 
 function actionDisabled(row: ExtensionCatalogPackage) {
   return Boolean(
-    props.pending || row.installAction === "installed" || installingJob(row),
+    props.pending ||
+    row.installAction === "installed" ||
+    syncStatus(row) ||
+    installingJob(row),
   );
 }
 
@@ -132,7 +138,6 @@ const columns = computed(() => {
     <template #cell-name="{ row }">
       <span class="extension-catalog-name" :title="row.name">
         {{ row.name }}
-        <TagGroup v-if="row.policy === 'required'" :items="['必装']" />
       </span>
     </template>
     <template v-if="showContents" #cell-contents="{ row }">
