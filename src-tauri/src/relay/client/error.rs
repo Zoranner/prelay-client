@@ -1,5 +1,6 @@
 use std::fmt;
 
+use prelay_protocol::ProtocolErrorCode;
 use reqwest::StatusCode;
 use serde::{Deserialize, Serialize};
 
@@ -7,6 +8,9 @@ use serde::{Deserialize, Serialize};
 pub struct ClientError {
     pub code: String,
     pub message: String,
+    /// 服务端按计算机域拒绝注册时，附带本机读取并上报的 DNS 域名。
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub computer_domain: Option<String>,
 }
 
 impl ClientError {
@@ -16,11 +20,22 @@ impl ClientError {
         Self {
             code: code.into(),
             message: message.into(),
+            computer_domain: None,
         }
     }
 
     pub fn code(&self) -> &str {
         &self.code
+    }
+
+    /// 注册被计算机域策略拒绝时，附带本机上报的域名供界面提示。
+    ///
+    /// 只在该错误码上附加，避免其他错误把无关的域信息带到界面。
+    pub(crate) fn with_computer_domain(mut self, domain: Option<&str>) -> Self {
+        if self.code == ProtocolErrorCode::ComputerDomainNotAllowed.as_str() {
+            self.computer_domain = domain.map(str::to_owned);
+        }
+        self
     }
 }
 
@@ -62,8 +77,26 @@ fn network_error_diagnostic(error: reqwest::Error) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{network_error, network_error_diagnostic};
+    use super::{network_error, network_error_diagnostic, ClientError};
     use std::net::TcpListener;
+
+    #[test]
+    fn attaches_the_local_domain_only_to_a_domain_rejection() {
+        let rejected = ClientError::new("computer_domain_not_allowed", "rejected")
+            .with_computer_domain(Some("rd.kim"));
+        assert_eq!(rejected.computer_domain.as_deref(), Some("rd.kim"));
+        let payload = serde_json::to_value(&rejected).expect("serialize a rejected domain error");
+        assert_eq!(payload["computer_domain"], "rd.kim");
+
+        let other = ClientError::new("forbidden", "rejected").with_computer_domain(Some("rd.kim"));
+        assert_eq!(other.computer_domain, None);
+        let payload = serde_json::to_value(&other).expect("serialize an unrelated error");
+        assert!(payload.get("computer_domain").is_none());
+
+        let unjoined =
+            ClientError::new("computer_domain_not_allowed", "rejected").with_computer_domain(None);
+        assert_eq!(unjoined.computer_domain, None);
+    }
 
     #[test]
     fn network_error_logs_a_url_redacted_reqwest_diagnostic_and_keeps_a_stable_message() {
@@ -133,13 +166,13 @@ fn compose_error(
 ) -> ClientError {
     let (server_code, server_message) = parsed.unwrap_or_default();
     let code = server_code.unwrap_or_else(|| status_code(status).to_owned());
-    let message = if code == "internal" {
+    let message = if code == ProtocolErrorCode::Internal.as_str() {
         None
     } else {
         server_message
     }
     .unwrap_or_else(|| {
-        if code == "identity_already_registered" {
+        if code == ProtocolErrorCode::IdentityAlreadyRegistered.as_str() {
             "this Windows identity is already registered and cannot be restored automatically"
                 .into()
         } else {
@@ -150,15 +183,21 @@ fn compose_error(
     ClientError::new(code, message)
 }
 
+/// 客户端本地兜底码：服务端未返回可解析信封时按 HTTP 状态生成。
+///
+/// `forbidden`、`rate_limited`、`server_error` 不在管理 API 稳定码表中，
+/// 其余分支复用 `ProtocolErrorCode` 的稳定取值。
 fn status_code(status: StatusCode) -> &'static str {
     match status {
-        StatusCode::UNAUTHORIZED => "invalid_credential",
+        StatusCode::UNAUTHORIZED => ProtocolErrorCode::InvalidCredential.as_str(),
         StatusCode::FORBIDDEN => "forbidden",
-        StatusCode::NOT_FOUND => "not_found",
-        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => "validation_failed",
+        StatusCode::NOT_FOUND => ProtocolErrorCode::NotFound.as_str(),
+        StatusCode::BAD_REQUEST | StatusCode::UNPROCESSABLE_ENTITY => {
+            ProtocolErrorCode::ValidationFailed.as_str()
+        }
         StatusCode::TOO_MANY_REQUESTS => "rate_limited",
         status if status.is_server_error() => "server_error",
-        _ => "internal",
+        _ => ProtocolErrorCode::Internal.as_str(),
     }
 }
 

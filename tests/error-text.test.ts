@@ -113,15 +113,81 @@ test("校验失败只显示客户端固定文案，不再回显服务端句子",
   expect(errorText(error)).not.toContain("gpt-6-luna");
 });
 
-test("计算机域不允许时只提示无权限，不回显域名或服务端诊断", () => {
+test("计算机域不允许时显示本机上报的 DNS 域名，不回显服务端诊断", () => {
+  const error = {
+    code: "computer_domain_not_allowed",
+    message: "client computer domain is not permitted",
+    computer_domain: "rd.kim",
+  };
+
+  expect(errorText(error)).toBe(
+    "当前计算机所在域 rd.kim 不在允许范围内，无法连接该服务。请联系管理员确认访问权限。",
+  );
+  expect(errorText(error)).not.toContain("client computer domain");
+});
+
+test("未检测到计算机域时提示无法连接并联系管理员", () => {
   const error = {
     code: "computer_domain_not_allowed",
     message: "client computer domain is not permitted",
   };
+  const text =
+    "未检测到当前计算机所在域，无法连接该服务。请联系管理员确认访问权限。";
 
-  expect(errorText(error)).toContain("没有权限");
-  expect(errorText(error)).not.toContain("corp.example.com");
-  expect(errorText(error)).not.toContain("client computer domain");
+  expect(errorText(error)).toBe(text);
+  expect(errorText({ ...error, computer_domain: "  " })).toBe(text);
+});
+
+test("计算机域不是字符串时按未检测到域处理", () => {
+  const error = {
+    code: "computer_domain_not_allowed",
+    message: "client computer domain is not permitted",
+    computer_domain: 42,
+  };
+
+  expect(toRelayError(error)).toEqual({
+    code: "computer_domain_not_allowed",
+    message: "client computer domain is not permitted",
+  });
+  expect(errorText(toRelayError(error))).toBe(
+    "未检测到当前计算机所在域，无法连接该服务。请联系管理员确认访问权限。",
+  );
+});
+
+test("非计算机域错误不显示附带的域名", () => {
+  const text = errorText({
+    code: "forbidden",
+    message: "rejected",
+    computer_domain: "rd.kim",
+  });
+
+  expect(text).toBe("当前身份没有执行该操作的权限。");
+  expect(text).not.toContain("rd.kim");
+});
+
+test("原生层错误对象保留计算机域上下文", () => {
+  expect(
+    toRelayError({
+      code: "computer_domain_not_allowed",
+      message: "rejected",
+      computer_domain: " rd.kim ",
+    }),
+  ).toEqual({
+    code: "computer_domain_not_allowed",
+    message: "rejected",
+    computer_domain: "rd.kim",
+  });
+
+  expect(
+    toRelayError({
+      code: "computer_domain_not_allowed",
+      message: "rejected",
+      computer_domain: " ",
+    }),
+  ).toEqual({
+    code: "computer_domain_not_allowed",
+    message: "rejected",
+  });
 });
 
 test("管理命令通知只使用文案层", () => {

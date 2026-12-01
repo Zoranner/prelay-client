@@ -5,7 +5,8 @@ pub struct WindowsIdentity {
     pub machine_id: String,
     pub account_sid: String,
     pub display_name: String,
-    /// 计算机加入的 Windows 域；工作组、未加入域或读取失败时为 `None`。
+    /// 计算机加入的 DNS 域名（如 `corp.example.com`），不是 NetBIOS 域名；
+    /// 工作组、未加入域或读取失败时为 `None`。
     pub computer_domain: Option<String>,
 }
 
@@ -29,9 +30,19 @@ impl IdentitySource for WindowsIdentitySource {
     }
 }
 
-/// 读取计算机加入的域；工作组、未加入域或读取失败都按没有域处理。
+/// 读取计算机加入的 DNS 域名；工作组、未加入域或读取失败都按没有域处理。
 #[cfg(windows)]
 fn current_computer_domain() -> Option<String> {
+    if !is_domain_joined() {
+        return None;
+    }
+
+    read_dns_computer_domain()
+}
+
+/// 只判断计算机是否加入了域，不读取 `NetGetJoinInformation` 返回的 NetBIOS 域名。
+#[cfg(windows)]
+fn is_domain_joined() -> bool {
     use windows::{
         core::{PCWSTR, PWSTR},
         Win32::NetworkManagement::NetManagement::{
@@ -42,18 +53,8 @@ fn current_computer_domain() -> Option<String> {
     let mut buffer = PWSTR::null();
     let mut status = NetSetupUnknownStatus;
     // NERR_Success 为 0；失败时不会分配输出缓冲区。
-    if unsafe { NetGetJoinInformation(PCWSTR::null(), &mut buffer, &mut status) } != 0 {
-        return None;
-    }
-
-    let domain = if status == NetSetupDomainName && !buffer.is_null() {
-        unsafe { buffer.to_string() }
-            .ok()
-            .map(|value| value.trim().to_owned())
-            .filter(|value| !value.is_empty())
-    } else {
-        None
-    };
+    let joined = unsafe { NetGetJoinInformation(PCWSTR::null(), &mut buffer, &mut status) } == 0
+        && status == NetSetupDomainName;
 
     if !buffer.is_null() {
         unsafe {
@@ -61,7 +62,49 @@ fn current_computer_domain() -> Option<String> {
         }
     }
 
-    domain
+    joined
+}
+
+#[cfg(windows)]
+fn read_dns_computer_domain() -> Option<String> {
+    use windows::{
+        core::PWSTR,
+        Win32::System::SystemInformation::{ComputerNameDnsDomain, GetComputerNameExW},
+    };
+
+    let mut length = 0_u32;
+    // 空缓冲区调用返回 `ERROR_MORE_DATA`，并把所需长度（含结尾 NUL）写入 length。
+    let _ = unsafe { GetComputerNameExW(ComputerNameDnsDomain, None, &mut length) };
+    if length == 0 {
+        return None;
+    }
+
+    let mut buffer = vec![0_u16; usize::try_from(length).ok()?];
+    // 成功后 length 是实际写入的字符数，不含结尾 NUL。
+    if unsafe {
+        GetComputerNameExW(
+            ComputerNameDnsDomain,
+            Some(PWSTR(buffer.as_mut_ptr())),
+            &mut length,
+        )
+    }
+    .is_err()
+    {
+        return None;
+    }
+
+    let length = usize::try_from(length).ok()?;
+    let value = String::from_utf16(buffer.get(..length)?).ok()?;
+    normalize_computer_domain(&value)
+}
+
+fn normalize_computer_domain(value: &str) -> Option<String> {
+    let value = value.trim().trim_end_matches('.');
+    if value.is_empty() {
+        None
+    } else {
+        Some(value.to_ascii_lowercase())
+    }
 }
 
 #[cfg(windows)]
@@ -215,4 +258,28 @@ fn wide(value: &str) -> Vec<u16> {
 fn string_from_wide(value: &[u16]) -> Option<String> {
     let end = value.iter().position(|character| *character == 0)?;
     String::from_utf16(&value[..end]).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::normalize_computer_domain;
+
+    #[test]
+    fn normalizes_dns_domain_case_and_trailing_dot() {
+        assert_eq!(
+            normalize_computer_domain(" RD.KIM. "),
+            Some("rd.kim".into())
+        );
+        assert_eq!(
+            normalize_computer_domain("corp.example.com..."),
+            Some("corp.example.com".into())
+        );
+    }
+
+    #[test]
+    fn treats_empty_or_dot_only_dns_domains_as_absent() {
+        assert_eq!(normalize_computer_domain(""), None);
+        assert_eq!(normalize_computer_domain("   "), None);
+        assert_eq!(normalize_computer_domain(" . "), None);
+    }
 }

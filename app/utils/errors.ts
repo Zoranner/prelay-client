@@ -1,6 +1,8 @@
 export interface RelayError {
   code: string;
   message: string;
+  /** 服务端按计算机域拒绝注册时，由原生层附带的本地 DNS 域名。 */
+  computer_domain?: string;
 }
 
 /**
@@ -11,7 +13,8 @@ export interface RelayError {
  */
 const errorMessages: Record<string, string> = {
   identity_already_registered: "该 Windows 身份已在服务端注册，无法自动恢复。",
-  computer_domain_not_allowed: "当前计算机所在域没有权限连接该服务。",
+  computer_domain_not_allowed:
+    "未检测到当前计算机所在域，无法连接该服务。请联系管理员确认访问权限。",
   client_update_unavailable: "服务端当前没有可用的客户端更新包。",
   extension_catalog_unavailable: "扩展目录暂时不可用。",
   extension_content_invalid: "扩展内容不合法。",
@@ -108,7 +111,15 @@ export function toRelayError(error: unknown): RelayError {
       typeof candidate.code === "string" &&
       typeof candidate.message === "string"
     ) {
-      return { code: candidate.code, message: candidate.message };
+      const computerDomain =
+        typeof candidate.computer_domain === "string"
+          ? candidate.computer_domain.trim()
+          : "";
+      return {
+        code: candidate.code,
+        message: candidate.message,
+        ...(computerDomain ? { computer_domain: computerDomain } : {}),
+      };
     }
   }
 
@@ -135,6 +146,11 @@ function legacyCodeFromMessage(message: string): string | undefined {
  * 本地 `unknown` 保留原始消息，便于定位本地命令失败。
  */
 export function errorText(error: RelayError): string {
+  const computerDomain = error.computer_domain?.trim();
+  if (error.code === "computer_domain_not_allowed" && computerDomain) {
+    return `当前计算机所在域 ${computerDomain} 不在允许范围内，无法连接该服务。请联系管理员确认访问权限。`;
+  }
+
   const known = errorMessages[error.code];
   if (known) {
     return known;

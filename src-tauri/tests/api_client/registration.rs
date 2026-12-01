@@ -27,6 +27,7 @@ fn first_registration_persists_and_sends_a_client_generated_credential() {
             assert!(request.contains("\"account_sid\":\"S-1-5-21-100\""));
             assert!(request.contains("\"credential\":\""));
             assert!(request.contains("\"display_name\":\"Ada\""));
+            assert!(request.contains("\"computer_domain\":\"corp.example.com\""));
             assert!(request
                 .to_ascii_lowercase()
                 .contains("x-prelay-display-name: qwrh"));

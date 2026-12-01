@@ -82,7 +82,8 @@ async fn authenticated_api_with_identity_mode<'a>(
     let client = api_client(state, identity, relay_url)?;
     client
         .ensure_registered_once(identity, &state.registration_gate)
-        .await?;
+        .await
+        .map_err(|error| error.with_computer_domain(identity.computer_domain.as_deref()))?;
     Ok(AuthenticatedApi {
         _credential_lifecycle_lease: credential_lifecycle_lease,
         _file_credential_lifecycle_guard: file_credential_lifecycle_guard,

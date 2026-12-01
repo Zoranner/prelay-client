@@ -6,7 +6,10 @@ use std::{
 
 use prelay_client::relay::settings::{FileRelaySettingsStore, RelaySettingsStore};
 #[cfg(windows)]
-use prelay_client::{commands::settings::connect_and_save_relay_settings, NativeState};
+use prelay_client::{
+    commands::settings::connect_and_save_relay_settings, identity::windows::IdentitySource,
+    NativeState,
+};
 use tempfile::tempdir;
 
 #[test]
@@ -77,6 +80,11 @@ fn rejected_computer_domain_does_not_persist_the_relay_url() {
     tauri::async_runtime::block_on(async {
         let directory = tempdir().expect("create settings directory");
         let state = NativeState::for_app_data_dir(directory.path().to_path_buf());
+        let local_domain = state
+            .identity
+            .identity()
+            .expect("read local identity")
+            .computer_domain;
         let listener = TcpListener::bind("127.0.0.1:0").expect("bind test relay");
         let relay_url = format!(
             "http://{}",
@@ -104,6 +112,7 @@ fn rejected_computer_domain_does_not_persist_the_relay_url() {
 
         assert_eq!(error.code(), "computer_domain_not_allowed");
         assert!(!error.message.contains("corp.example.com"));
+        assert_eq!(error.computer_domain, local_domain);
         assert_eq!(
             state
                 .relay_settings
