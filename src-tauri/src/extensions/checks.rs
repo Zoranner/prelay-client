@@ -30,6 +30,11 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
     let Some(home) = user_home() else {
         return;
     };
+    // 在任务启动前建立订阅，避免首轮检查与保存同时发生时丢掉变更。
+    let mut relay_changes = {
+        let state = app.state::<NativeState>();
+        state.relay_settings_revision.subscribe()
+    };
     tauri::async_runtime::spawn(async move {
         let mut last_pushed: [Option<String>; CHECKED_KINDS.len()] = Default::default();
         let mut last_policy_error: Option<String> = None;
@@ -37,13 +42,11 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
         let mut check_immediately = true;
         loop {
             if !check_immediately {
-                let state = app.state::<NativeState>();
-                // 等待下一个周期，或服务地址保存/连接成功后的立即唤醒。
-                let _ = tokio::time::timeout(
-                    UPDATE_CHECK_INTERVAL,
-                    state.relay_settings_changed.notified(),
-                )
-                .await;
+                // 等待下一个周期，或服务地址实际变化/连接成功后的立即唤醒。
+                match tokio::time::timeout(UPDATE_CHECK_INTERVAL, relay_changes.changed()).await {
+                    Ok(Ok(())) | Err(_) => {}
+                    Ok(Err(_)) => break,
+                }
             }
             check_immediately = false;
             let state = app.state::<NativeState>();
@@ -51,6 +54,8 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
             if !sync_available(&state) {
                 continue;
             }
+            // 一轮后台检查同时覆盖插件对账、规则更新和逐包投影，期间不允许客户端更新退出。
+            let _activity = state.extension_activity.enter().await;
             // 每个周期只对账一次，进度逐包推送，规则与插件的目录读取共用这次结果。
             let progress = |name: &str, phase| {
                 let _ = app.emit(

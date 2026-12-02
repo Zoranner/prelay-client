@@ -16,8 +16,11 @@ pub fn run() {
         ))
         .invoke_handler(tauri::generate_handler![
             crate::commands::bootstrap::bootstrap,
-            update::client_update_prepare,
+            update::client_update_status,
+            update::client_update_check,
             update::client_update_install,
+            update::client_update_defer,
+            update::client_update_workspace_state,
             crate::commands::settings::relay_settings_get,
             crate::commands::settings::relay_settings_save,
             crate::commands::settings::relay_settings_connect,
@@ -62,7 +65,7 @@ pub fn run() {
         ])
         .setup(|app| {
             let app_data_dir = app.path().app_data_dir()?;
-            let state = NativeState::for_app_data_dir(app_data_dir);
+            let state = NativeState::for_app_data_dir(app_data_dir.clone());
             crate::preferences::autostart::apply_default_when_preferences_are_missing(
                 app.handle(),
                 &state.desktop_preferences,
@@ -76,15 +79,28 @@ pub fn run() {
                     false
                 }
             };
+            let start_silently = start_silently || update::consume_relaunch_hidden(&app_data_dir);
             app.manage(state);
+            let startup_outcome =
+                update::apply_startup_update(app.handle(), &app_data_dir, start_silently);
+            let startup_failed = startup_outcome == update::StartupOutcome::Failed;
+            app.manage(update::StartupUpdateState {
+                failed: startup_failed,
+            });
+            if startup_outcome == update::StartupOutcome::Started {
+                return Ok(());
+            }
             crate::preferences::tray::install(app.handle())?;
             crate::extensions::spawn_update_checks(app.handle().clone());
-            if !start_silently {
+            // 静默启动的更新失败不能让用户停在无窗口状态；失败时至少显示主窗口。
+            if !start_silently || startup_failed {
                 crate::preferences::tray::show_main_window(app.handle());
             }
+            let update_coordinator = update::UpdateCoordinator::start(app.handle().clone());
+            app.manage(update_coordinator);
             Ok(())
         })
-        .on_window_event(crate::preferences::tray::hide_on_close)
+        .on_window_event(crate::preferences::tray::handle_window_event)
         .run(tauri::generate_context!())
         .expect("failed to run Prelay desktop client");
 }

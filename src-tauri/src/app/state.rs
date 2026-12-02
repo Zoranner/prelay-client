@@ -2,7 +2,10 @@ use crate::{
     agents::AgentEndpointLinksStore,
     identity::{credentials::FileCredentialStore, windows::WindowsIdentitySource},
     preferences::desktop::FileDesktopPreferencesStore,
-    relay::{client::RegistrationGate, settings::FileRelaySettingsStore},
+    relay::{
+        client::RegistrationGate,
+        settings::{FileRelaySettingsStore, RelaySettingsRevision},
+    },
 };
 
 pub struct NativeState {
@@ -13,10 +16,12 @@ pub struct NativeState {
     pub agent_endpoint_links: AgentEndpointLinksStore,
     pub registration_gate: RegistrationGate,
     pub credential_lifecycle_gate: tokio::sync::RwLock<()>,
+    /// 扩展操作与客户端更新安装之间的进程级互斥。
+    pub(crate) extension_activity: crate::extensions::activity::ExtensionActivity,
     /// 扩展对账的进行中状态；列表投影和导航角标都读它。
     pub extension_sync: crate::extensions::sync_state::ExtensionSyncState,
-    /// 服务地址保存或连接成功后唤醒扩展检查，让首次策略同步不必等到下一个周期。
-    pub relay_settings_changed: tokio::sync::Notify,
+    /// 服务地址保存或连接成功后的广播，扩展检查和客户端更新各自订阅。
+    pub(crate) relay_settings_revision: RelaySettingsRevision,
 }
 
 impl NativeState {
@@ -39,8 +44,9 @@ impl NativeState {
             ),
             registration_gate: RegistrationGate::default(),
             credential_lifecycle_gate: tokio::sync::RwLock::new(()),
+            extension_activity: Default::default(),
             extension_sync: Default::default(),
-            relay_settings_changed: tokio::sync::Notify::new(),
+            relay_settings_revision: Default::default(),
         }
     }
 }

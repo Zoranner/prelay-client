@@ -127,6 +127,24 @@ function snapshot() {
 const dirty = computed(
   () => Boolean(props.sharing) && snapshot() !== savedSnapshot.value,
 );
+const workspaceExit = useWorkspaceExitGuard();
+let dirtySource:
+  ReturnType<typeof workspaceExit.registerDirtySource> | undefined;
+watch(
+  visible,
+  (isVisible) => {
+    if (isVisible) {
+      dirtySource = workspaceExit.registerDirtySource(
+        () => Boolean(props.pending) || dirty.value,
+      );
+    } else {
+      dirtySource?.unregister();
+      dirtySource = undefined;
+    }
+  },
+  { immediate: true },
+);
+onBeforeUnmount(() => dirtySource?.unregister());
 const saveDisabled = computed(
   () =>
     props.pending ||

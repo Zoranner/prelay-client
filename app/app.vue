@@ -19,6 +19,7 @@ const relaySettings = useRelaySettings();
 const desktopPreferences = useDesktopPreferences();
 const desktopPreferencesDialog = useDesktopPreferencesDialog();
 const clientUpdate = useClientUpdate();
+useClientUpdateWorkspace();
 const extensionStream = useExtensionUpdateStream();
 const agentWorkspace = useAgentWorkspace();
 const agentSync = useAgentSync();
@@ -37,10 +38,10 @@ onMounted(async () => {
   await desktopPreferences.load();
   if (!isDesktopRuntime()) return;
 
+  void clientUpdate.start();
   void agentWorkspace.refreshClientStatuses();
   void tryLoadModelCatalog();
   if (relayUrl.value) {
-    void clientUpdate.checkAndDownload();
     void extensionStream.start();
   }
 
@@ -63,6 +64,7 @@ watch(relayUrl, (url) => {
 });
 
 onUnmounted(() => {
+  clientUpdate.stop();
   extensionStream.stop();
   unlistenTraySettings?.();
 });
@@ -114,10 +116,7 @@ function isDesktopRuntime() {
       />
     </div>
     <DesktopPreferencesDialog v-model:visible="desktopPreferencesVisible" />
-    <ClientUpdateDialog
-      v-model:visible="clientUpdate.visible.value"
-      v-model:version="clientUpdate.version.value"
-    />
+    <ClientUpdateDialog v-model:visible="clientUpdate.visible.value" />
     <NotificationContainer position="top-right" :max="5" />
   </div>
 </template>

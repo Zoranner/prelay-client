@@ -1,106 +1,202 @@
 import { invoke } from "@tauri-apps/api/core";
+import type { UnlistenFn } from "@tauri-apps/api/event";
+import { listen } from "@tauri-apps/api/event";
 import { useNotification } from "@stellar/ui";
 
 import { errorText, toRelayError } from "~/utils/errors";
+import { shouldShowUpdatePrompt } from "~/utils/clientUpdatePrompt";
 
-interface DownloadedClientUpdate {
-  version: string;
-  fileName: string;
+export type ClientUpdatePhase =
+  "idle" | "checking" | "downloading" | "ready" | "installing" | "failed";
+
+export interface ClientUpdateStatus {
+  phase: ClientUpdatePhase;
+  version: string | null;
+  fileName: string | null;
+  error: string | null;
+  snoozedUntil: number | null;
+  windowBackground: boolean;
+  workspaceDirty: boolean;
+  extensionBusy: boolean;
 }
 
-export type ClientUpdateState =
-  "idle" | "checking" | "available" | "downloading" | "ready";
+export type ClientUpdateInstallOutcome =
+  | { outcome: "started" }
+  | { outcome: "notReady" }
+  | { outcome: "workspaceDirty" }
+  | { outcome: "extensionBusy" }
+  | { outcome: "alreadyInstalling" }
+  | { outcome: "failed"; message: string };
 
+function emptyStatus(): ClientUpdateStatus {
+  return {
+    phase: "idle",
+    version: null,
+    fileName: null,
+    error: null,
+    snoozedUntil: null,
+    windowBackground: false,
+    workspaceDirty: false,
+    extensionBusy: false,
+  };
+}
+
+const status = ref<ClientUpdateStatus>(emptyStatus());
 const visible = ref(false);
-const version = ref<string | null>(null);
-const fileName = ref<string | null>(null);
-const state = ref<ClientUpdateState>("idle");
-const installing = ref(false);
+const dismissedVersion = ref<string | null>(null);
+const installRequested = ref(false);
+const installing = computed(
+  () => installRequested.value || status.value.phase === "installing",
+);
+let started = false;
+let lastReadyVersion: string | null = null;
+let unlistenStatus: UnlistenFn | undefined;
+let unlistenPrompt: UnlistenFn | undefined;
 
 export function useClientUpdate() {
   const notifications = useNotification();
 
-  async function check() {
-    if (state.value === "checking" || state.value === "downloading") return;
-
-    state.value = "checking";
+  async function start() {
+    if (started) return;
+    started = true;
+    unlistenStatus = await listen<ClientUpdateStatus>(
+      "client-update:status",
+      (event) => applyStatus(event.payload),
+    );
+    unlistenPrompt = await listen<{ version: string }>(
+      "client-update:prompt",
+      (event) => {
+        // 后端只在首次就绪或 snooze 到期时发出提示，同一版本可以再次弹出。
+        dismissedVersion.value = null;
+        if (status.value.version !== event.payload.version) return;
+        visible.value = true;
+      },
+    );
     try {
-      const update = await invoke<DownloadedClientUpdate | null>(
-        "client_update_prepare",
-      );
-      if (!update) {
-        version.value = null;
-        fileName.value = null;
-        state.value = "idle";
-        return;
-      }
-
-      version.value = update.version;
-      fileName.value = update.fileName;
-      state.value = "available";
-    } catch (caught) {
-      const error = toRelayError(caught);
-      if (error.code !== "client_update_unavailable") {
-        notifications.warning(errorText(error), { title: "更新检查失败" });
-      }
-      state.value = "idle";
+      applyStatus(await invoke<ClientUpdateStatus>("client_update_status"));
+    } catch {
+      // 浏览器开发环境没有原生命令。
     }
   }
 
-  async function download() {
-    if (state.value !== "available" || !version.value || !fileName.value) {
+  function stop() {
+    unlistenStatus?.();
+    unlistenStatus = undefined;
+    unlistenPrompt?.();
+    unlistenPrompt = undefined;
+    started = false;
+  }
+
+  function applyStatus(next: ClientUpdateStatus) {
+    status.value = next;
+    // installRequested 只表示用户发起的安装；自动安装完全由 status.phase 驱动。
+    if (next.phase === "ready" && next.version) {
+      if (next.version !== lastReadyVersion) {
+        lastReadyVersion = next.version;
+        dismissedVersion.value = null;
+      }
+      if (shouldShowUpdatePrompt(next, dismissedVersion.value)) {
+        visible.value = true;
+      }
       return;
     }
-
-    state.value = "downloading";
-    try {
-      await invoke("client_update_prepare", {
-        version: version.value,
-        fileName: fileName.value,
-      });
-      state.value = "ready";
-      visible.value = true;
-    } catch (caught) {
-      const error = toRelayError(caught);
-      notifications.warning(errorText(error), { title: "更新下载失败" });
-      state.value = "available";
+    if (next.phase !== "installing") {
+      visible.value = false;
     }
   }
 
-  async function checkAndDownload() {
-    await check();
-    if (state.value === "available") await download();
-  }
-
-  function openInstallDialog() {
-    if (state.value === "ready") visible.value = true;
+  async function check() {
+    if (
+      status.value.phase === "checking" ||
+      status.value.phase === "downloading" ||
+      status.value.phase === "installing"
+    ) {
+      return;
+    }
+    try {
+      await invoke("client_update_check");
+    } catch (caught) {
+      notifications.warning(errorText(toRelayError(caught)), {
+        title: "更新检查失败",
+      });
+    }
   }
 
   async function install() {
-    if (!version.value || !fileName.value || installing.value) return;
-
-    installing.value = true;
+    if (installing.value) return;
+    installRequested.value = true;
     try {
-      await invoke("client_update_install", {
-        version: version.value,
-        fileName: fileName.value,
-      });
+      const result = await invoke<ClientUpdateInstallOutcome>(
+        "client_update_install",
+      );
+      switch (result.outcome) {
+        case "started":
+          return;
+        case "workspaceDirty":
+          installRequested.value = false;
+          notifications.warning("请先保存或关闭未保存的修改。", {
+            title: "暂时无法安装",
+          });
+          return;
+        case "extensionBusy":
+          installRequested.value = false;
+          notifications.warning("扩展正在安装、更新或卸载，完成后再安装。", {
+            title: "暂时无法安装",
+          });
+          return;
+        case "notReady":
+          installRequested.value = false;
+          notifications.warning("更新尚未准备好，请稍后重试。", {
+            title: "暂时无法安装",
+          });
+          return;
+        case "alreadyInstalling":
+          installRequested.value = false;
+          return;
+        case "failed":
+          installRequested.value = false;
+          notifications.error(result.message || "启动安装程序失败。", {
+            title: "启动安装程序失败",
+          });
+          return;
+      }
     } catch (caught) {
-      const error = toRelayError(caught);
-      notifications.error(errorText(error), { title: "启动安装程序失败" });
-      installing.value = false;
+      installRequested.value = false;
+      notifications.error(errorText(toRelayError(caught)), {
+        title: "启动安装程序失败",
+      });
     }
+  }
+
+  function openInstallDialog() {
+    if (status.value.phase === "ready") visible.value = true;
+  }
+
+  async function defer() {
+    const version = status.value.version;
+    visible.value = false;
+    if (version) dismissedVersion.value = version;
+    try {
+      await invoke("client_update_defer");
+    } catch {
+      // 浏览器开发环境没有原生命令。
+    }
+  }
+
+  function closeInstallDialog() {
+    void defer();
   }
 
   return {
     check,
-    checkAndDownload,
-    download,
-    installing,
+    closeInstallDialog,
+    defer,
     install,
+    installing,
     openInstallDialog,
-    state,
-    version,
+    start,
+    status,
+    stop,
     visible,
   };
 }

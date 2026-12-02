@@ -6,10 +6,39 @@ use std::{
 
 use atomic_write_file::AtomicWriteFile;
 use serde::{Deserialize, Serialize};
+use tokio::sync::watch;
 
 pub trait RelaySettingsStore: Send + Sync {
     fn load(&self) -> Result<Option<String>, String>;
     fn save(&self, relay_url: &str) -> Result<(), String>;
+}
+
+/// 服务地址变更的进程级广播。
+///
+/// 保存真实地址变化或连接成功后递增版本；每个消费者持有自己的 receiver，
+/// 不会因为等待者数量变化而丢失通知。
+#[derive(Clone, Debug)]
+pub(crate) struct RelaySettingsRevision {
+    version: watch::Sender<u64>,
+}
+
+impl Default for RelaySettingsRevision {
+    fn default() -> Self {
+        Self {
+            version: watch::channel(0).0,
+        }
+    }
+}
+
+impl RelaySettingsRevision {
+    pub(crate) fn bump(&self) {
+        self.version
+            .send_modify(|version| *version = version.wrapping_add(1));
+    }
+
+    pub(crate) fn subscribe(&self) -> watch::Receiver<u64> {
+        self.version.subscribe()
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -73,4 +102,27 @@ impl RelaySettingsStore for FileRelaySettingsStore {
 
 fn store_error(error: std::io::Error) -> String {
     format!("relay settings file operation failed: {error}")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::RelaySettingsRevision;
+
+    #[test]
+    fn revision_wakes_every_subscriber() {
+        tauri::async_runtime::block_on(async {
+            let revision = RelaySettingsRevision::default();
+            let mut first = revision.subscribe();
+            let mut second = revision.subscribe();
+
+            revision.bump();
+
+            tokio::time::timeout(std::time::Duration::from_secs(1), async {
+                first.changed().await.expect("first subscriber");
+                second.changed().await.expect("second subscriber");
+            })
+            .await
+            .expect("both subscribers observe the revision");
+        });
+    }
 }

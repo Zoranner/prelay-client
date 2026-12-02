@@ -372,7 +372,7 @@ test("扩展更新检查跟随进程，前端只订阅结果并在导航提示",
   );
 
   expect(nativeChecks).toContain("tokio::time::timeout");
-  expect(nativeChecks).toContain("relay_settings_changed");
+  expect(nativeChecks).toContain("relay_settings_revision.subscribe()");
   expect(nativeChecks).toContain("UPDATE_CHECK_INTERVAL");
   expect(nativeChecks).toContain("extensions:catalog");
   expect(nativeChecks).toContain(

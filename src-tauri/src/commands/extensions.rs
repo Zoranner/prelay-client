@@ -47,6 +47,7 @@ pub async fn extensions_install(
     request: ExtensionInstallRequest,
 ) -> Result<ExtensionInstallResult, ClientError> {
     let home = user_home()?;
+    let _activity = state.extension_activity.enter().await;
     install_extension(&home, &state, &request).await
 }
 
@@ -56,6 +57,7 @@ pub async fn extensions_policy_sync(
     state: tauri::State<'_, NativeState>,
 ) -> Result<crate::extensions::PolicyOutcome, ClientError> {
     let home = user_home()?;
+    let _activity = state.extension_activity.enter().await;
     let progress = |name: &str, phase| {
         use tauri::Emitter;
         let _ = app.emit(
@@ -70,8 +72,12 @@ pub async fn extensions_policy_sync(
 }
 
 #[tauri::command]
-pub async fn extensions_uninstall(package: String) -> Result<ExtensionInstallResult, ClientError> {
+pub async fn extensions_uninstall(
+    state: tauri::State<'_, NativeState>,
+    package: String,
+) -> Result<ExtensionInstallResult, ClientError> {
     let home = user_home()?;
+    let _activity = state.extension_activity.enter().await;
     uninstall_extension(&home, &package)?;
     Ok(ExtensionInstallResult {
         message: format!("已卸载{package}。"),

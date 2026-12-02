@@ -20,8 +20,15 @@ interface RegisteredWorkspaceExitEntry {
   entry: WorkspaceExitEntry;
 }
 
+interface RegisteredWorkspaceDirtySource {
+  id: number;
+  dirty: () => boolean;
+}
+
 const entries = ref<RegisteredWorkspaceExitEntry[]>([]);
+const dirtySources = ref<RegisteredWorkspaceDirtySource[]>([]);
 let nextEntryId = 0;
+let nextDirtySourceId = 0;
 
 export function useWorkspaceExitGuard() {
   const { confirm, isOpen: isConfirmOpen } = useConfirm();
@@ -39,6 +46,27 @@ export function useWorkspaceExitGuard() {
         return requestEntryExit(id, options);
       },
     };
+  }
+
+  function registerDirtySource(dirty: () => boolean) {
+    const id = ++nextDirtySourceId;
+    dirtySources.value = [...dirtySources.value, { id, dirty }];
+
+    return {
+      unregister() {
+        dirtySources.value = dirtySources.value.filter(
+          (item) => item.id !== id,
+        );
+      },
+    };
+  }
+
+  function hasPendingChanges() {
+    if (isConfirmOpen.value) return true;
+    if (entries.value.some(({ entry }) => entry.state() !== "allow")) {
+      return true;
+    }
+    return dirtySources.value.some(({ dirty }) => dirty());
   }
 
   async function requestEntryExit(
@@ -81,5 +109,5 @@ export function useWorkspaceExitGuard() {
     return requestEntryExit(undefined, options);
   }
 
-  return { register, requestExit };
+  return { hasPendingChanges, register, registerDirtySource, requestExit };
 }

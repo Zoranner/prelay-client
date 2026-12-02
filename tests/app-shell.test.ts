@@ -107,8 +107,10 @@ test("桌面窗口只保留自绘标题栏和内容工作区", () => {
   expect(statusbar).toContain("<Button");
   expect(statusbar).toContain('size="tiny"');
   expect(statusbar).toContain("clientUpdate.check()");
-  expect(statusbar).toContain("clientUpdate.download()");
+  expect(statusbar).not.toContain("clientUpdate.download()");
   expect(statusbar).toContain("clientUpdate.openInstallDialog()");
+  expect(statusbar).toContain('case "installing"');
+  expect(statusbar).toContain("正在安装 Prelay");
 });
 
 test("客户端更新在检查、下载和待安装之间保持明确状态", () => {
@@ -124,13 +126,22 @@ test("客户端更新在检查、下载和待安装之间保持明确状态", ()
     "utf8",
   );
 
-  expect(update).toMatch(
-    /"idle"[\s|]+"checking"[\s|]+"available"[\s|]+"downloading"[\s|]+"ready"/,
+  expect(update).toContain('"client_update_status"');
+  expect(update).toContain('"client_update_check"');
+  expect(update).toContain('"client_update_install"');
+  expect(update).toContain('"client_update_defer"');
+  expect(update).toContain('"client-update:status"');
+  expect(update).toContain('"client-update:prompt"');
+  expect(update).toContain("workspaceDirty");
+  expect(update).toContain("extensionBusy");
+  expect(update).not.toContain('"client_update_prepare"');
+  expect(update).not.toContain(
+    'if (next.phase === "installing") installRequested.value = true;',
   );
-  expect(update).toContain('"client_update_prepare"');
-  expect(update).toContain('invoke("client_update_prepare", {');
-  expect(update).toContain('state.value = "downloading"');
-  expect(update).toContain('state.value = "ready"');
+  expect(update).toMatch(
+    /async function defer\(\)[\s\S]{0,400}"client_update_defer"/,
+  );
+  expect(update).toContain("void defer()");
   expect(dialog).toContain('title="新版本已就绪"');
   expect(dialog).toContain("稍后安装");
   expect(dialog).toMatch(
@@ -145,11 +156,11 @@ test("桌面客户端启动后自动下载可用更新并提示安装", () => {
     "utf8",
   );
 
-  expect(appSource()).toContain("clientUpdate.checkAndDownload()");
-  expect(update).toContain("async function checkAndDownload()");
-  expect(update).toContain("await check()");
-  expect(update).toContain('if (state.value === "available") await download()');
-  expect(update).toContain("checkAndDownload,");
+  expect(appSource()).toContain("clientUpdate.start()");
+  expect(appSource()).toContain("useClientUpdateWorkspace()");
+  expect(appSource()).not.toContain("clientUpdate.checkAndDownload()");
+  expect(update).toContain("async function start()");
+  expect(update).toContain('"client_update_status"');
 });
 
 test("模型目录随服务地址切换重新加载且旧请求不能覆盖新目录", () => {

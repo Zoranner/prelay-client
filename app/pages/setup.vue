@@ -4,6 +4,7 @@ import { useRelayStore } from "~/stores/relay";
 import { errorText, toRelayError } from "~/utils/errors";
 
 const settings = useRelaySettings();
+const workspaceExit = useWorkspaceExitGuard();
 const { pending } = useRelayCommand();
 const notifications = useNotification();
 const { clearBootstrap } = useRelayStore();
@@ -12,6 +13,12 @@ const isChangingAddress = computed(() => route.query.change === "1");
 const relayUrl = ref(
   isChangingAddress.value ? (settings.relayUrl.value ?? "") : "",
 );
+const dirtySource = workspaceExit.registerDirtySource(
+  () =>
+    pending.value || relayUrl.value.trim() !== (settings.relayUrl.value ?? ""),
+);
+
+onBeforeUnmount(() => dirtySource.unregister());
 
 function returnToWorkspace() {
   void navigateTo("/");

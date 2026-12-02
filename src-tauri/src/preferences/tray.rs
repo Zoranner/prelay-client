@@ -4,6 +4,8 @@ use tauri::{
     AppHandle, Emitter, Manager, Runtime, WindowEvent,
 };
 
+use crate::app::update::UpdateCoordinator;
+
 use super::desktop::DesktopPreferencesStore;
 
 const SHOW_MENU_ID: &str = "show";
@@ -65,20 +67,26 @@ pub fn install<R: Runtime>(app: &AppHandle<R>) -> tauri::Result<()> {
     Ok(())
 }
 
-pub fn hide_on_close<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-        let preferences = window.state::<crate::NativeState>();
-        let minimize_to_tray = preferences
-            .desktop_preferences
-            .load()
-            .map(|preferences| preferences.minimize_to_tray)
-            .unwrap_or(true);
-        if minimize_to_tray {
-            let _ = window.hide();
-            api.prevent_close();
-        } else {
-            window.app_handle().exit(0);
+pub fn handle_window_event<R: Runtime>(window: &tauri::Window<R>, event: &WindowEvent) {
+    match event {
+        WindowEvent::CloseRequested { api, .. } => {
+            let preferences = window.state::<crate::NativeState>();
+            let minimize_to_tray = preferences
+                .desktop_preferences
+                .load()
+                .map(|preferences| preferences.minimize_to_tray)
+                .unwrap_or(true);
+            if minimize_to_tray {
+                let _ = window.hide();
+                api.prevent_close();
+                evaluate_client_update(window.app_handle());
+            } else {
+                window.app_handle().exit(0);
+            }
         }
+        // 最小化和恢复不一定触发显隐接口，窗口尺寸变化是统一的重新评估点。
+        WindowEvent::Resized(_) => evaluate_client_update(window.app_handle()),
+        _ => {}
     }
 }
 
@@ -87,5 +95,12 @@ pub fn show_main_window<R: Runtime>(app: &AppHandle<R>) {
         let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
+    }
+    evaluate_client_update(app);
+}
+
+fn evaluate_client_update<R: Runtime>(app: &AppHandle<R>) {
+    if let Some(coordinator) = app.try_state::<UpdateCoordinator>() {
+        coordinator.evaluate();
     }
 }

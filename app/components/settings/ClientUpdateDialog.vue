@@ -4,13 +4,14 @@ defineOptions({ name: "ClientUpdateDialog" });
 import { Button, Modal } from "@stellar/ui";
 
 const visible = defineModel<boolean>("visible", { default: false });
-const version = defineModel<string | null>("version", { default: null });
 const clientUpdate = useClientUpdate();
+const version = computed(() => clientUpdate.status.value.version);
+const updateError = computed(() => clientUpdate.status.value.error);
 const workspaceExit = useWorkspaceExitGuard();
 let exitRegistration: ReturnType<typeof workspaceExit.register> | undefined;
 
 function closeImmediately() {
-  visible.value = false;
+  clientUpdate.closeInstallDialog();
 }
 
 function requestClose() {
@@ -54,6 +55,9 @@ onBeforeUnmount(() => exitRegistration?.unregister());
       {{ version }}
       已下载，安装时将短暂退出，不影响其他智能体和正在进行的对话及调用。
     </p>
+    <p v-if="updateError" class="client-update-dialog__error">
+      上次安装未能启动，可以重试。
+    </p>
 
     <template #footer>
       <Button :disabled="clientUpdate.installing.value" @click="requestClose">
@@ -77,5 +81,12 @@ onBeforeUnmount(() => exitRegistration?.unregister());
   color: var(--st-text-secondary);
   font-size: 14px;
   line-height: 1.6;
+}
+
+.client-update-dialog__error {
+  margin: var(--spacing-sm) 0 0;
+  color: var(--st-danger);
+  font-size: 13px;
+  line-height: 1.5;
 }
 </style>

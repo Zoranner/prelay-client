@@ -20,17 +20,20 @@ const isConnected = computed(
 const statusTitle = computed(() =>
   isConnected.value ? "服务地址已连接" : "服务地址不可用",
 );
-const updateState = computed(() => clientUpdate.state.value);
+const updateState = computed(() => clientUpdate.status.value.phase);
+const updateError = computed(() => clientUpdate.status.value.error);
 const updateIcon = computed(() => {
   switch (updateState.value) {
     case "checking":
       return "ph:spinner-gap";
-    case "available":
-      return "ph:download-simple";
     case "downloading":
       return "ph:circle-notch";
     case "ready":
-      return "ph:arrow-square-in";
+      return updateError.value ? "ph:warning-circle" : "ph:arrow-square-in";
+    case "installing":
+      return "ph:spinner-gap";
+    case "failed":
+      return "ph:warning-circle";
     default:
       return "";
   }
@@ -39,18 +42,25 @@ const updateTitle = computed(() => {
   switch (updateState.value) {
     case "checking":
       return "正在检查更新";
-    case "available":
-      return `下载 Prelay ${clientUpdate.version.value}`;
     case "downloading":
-      return "正在下载更新";
+      return `正在下载 Prelay ${clientUpdate.status.value.version ?? ""}`;
     case "ready":
-      return `安装 Prelay ${clientUpdate.version.value}`;
+      return updateError.value
+        ? "上次安装失败，点击重试"
+        : `安装 Prelay ${clientUpdate.status.value.version ?? ""}`;
+    case "installing":
+      return `正在安装 Prelay ${clientUpdate.status.value.version ?? ""}`;
+    case "failed":
+      return "更新检查失败，点击重试";
     default:
       return "检查更新";
   }
 });
 const isUpdatePending = computed(
-  () => updateState.value === "checking" || updateState.value === "downloading",
+  () =>
+    updateState.value === "checking" ||
+    updateState.value === "downloading" ||
+    updateState.value === "installing",
 );
 
 async function switchRelayAddress() {
@@ -69,12 +79,14 @@ async function switchRelayAddress() {
 }
 
 function checkForUpdate() {
-  if (updateState.value === "idle") void clientUpdate.check();
+  if (updateState.value === "idle" || updateState.value === "failed") {
+    void clientUpdate.check();
+  }
 }
 
 function handleUpdateAction() {
-  if (updateState.value === "available") void clientUpdate.download();
   if (updateState.value === "ready") clientUpdate.openInstallDialog();
+  if (updateState.value === "failed") void clientUpdate.check();
 }
 
 onMounted(async () => {

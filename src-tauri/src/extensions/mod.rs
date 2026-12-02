@@ -1,3 +1,4 @@
+pub(crate) mod activity;
 pub(crate) mod catalog;
 pub(crate) mod checks;
 pub(crate) mod hooks;
@@ -32,7 +33,11 @@ pub(crate) use model::SKILLS_PREFIX;
 pub(crate) use support::{atomic_write, decode_extension_file, storage_error};
 
 #[cfg(test)]
+mod activity_tests;
+#[cfg(test)]
 mod install_state_tests;
+#[cfg(test)]
+mod policy_recovery_tests;
 #[cfg(test)]
 mod policy_tests;
 #[cfg(test)]

@@ -98,11 +98,14 @@ pub fn relay_settings_save(
     state: State<'_, NativeState>,
 ) -> Result<RelaySettingsResponse, ClientError> {
     let relay_url = normalize_relay_url(&relay_url)?;
+    let previous = state.relay_settings.load().ok().flatten();
     state
         .relay_settings
         .save(&relay_url)
         .map_err(|error| ClientError::new("relay_settings_error", error))?;
-    state.relay_settings_changed.notify_one();
+    if previous.as_deref() != Some(relay_url.as_str()) {
+        state.relay_settings_revision.bump();
+    }
     Ok(RelaySettingsResponse {
         relay_url: Some(relay_url),
     })
@@ -131,7 +134,7 @@ pub async fn connect_and_save_relay_settings(
         .relay_settings
         .save(&relay_url)
         .map_err(|error| ClientError::new("relay_settings_error", error))?;
-    state.relay_settings_changed.notify_one();
+    state.relay_settings_revision.bump();
     Ok(RelaySettingsResponse {
         relay_url: Some(relay_url),
     })

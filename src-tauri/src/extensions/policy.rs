@@ -74,6 +74,31 @@ pub(crate) fn plan(
             }
         }
     }
+    // 目录里已经不存在的 Removing 记录也要完成卸载，不能因为包从目录消失而留在半状态。
+    for record in &state.plugins {
+        if record.state != PluginState::Removing
+            || packages.iter().any(|package| package.name == record.name)
+        {
+            continue;
+        }
+        if state.is_conflicted(&record.name) {
+            plan.failures.push(PolicyFailure {
+                name: record.name.clone(),
+                code: "local_extensions_conflict".to_string(),
+                message: "扩展状态存在归属冲突，未继续卸载。".to_string(),
+            });
+            continue;
+        }
+        if state.readonly {
+            plan.failures.push(PolicyFailure {
+                name: record.name.clone(),
+                code: "local_extensions_readonly".to_string(),
+                message: "扩展状态处于只读模式，未继续卸载。".to_string(),
+            });
+            continue;
+        }
+        plan.auto_uninstall.push(record.name.clone());
+    }
     plan.auto_uninstall.sort();
     plan.auto_install.sort_by(|left, right| {
         plan.reasons
@@ -137,6 +162,21 @@ fn plan_normal(
         .iter()
         .all(|plugin| plugin.name != package.name)
     {
+        return Ok(());
+    }
+    if state
+        .plugin(&package.name)
+        .is_some_and(|record| record.state == PluginState::Removing)
+    {
+        if state.readonly {
+            plan.failures.push(PolicyFailure {
+                name: package.name.clone(),
+                code: "local_extensions_readonly".to_string(),
+                message: "扩展状态处于只读模式，未继续卸载。".to_string(),
+            });
+            return Ok(());
+        }
+        plan.auto_uninstall.push(package.name.clone());
         return Ok(());
     }
     plan_install_if_needed(home, state, package, clients, plan)

@@ -78,7 +78,7 @@ fn skill_package_at(
     package
 }
 
-fn skill_record(name: &str, state: PluginState, home: &std::path::Path) -> PluginRecord {
+pub(super) fn skill_record(name: &str, state: PluginState, home: &std::path::Path) -> PluginRecord {
     PluginRecord {
         schema_version: PLUGIN_SCHEMA_VERSION,
         name: name.to_string(),
