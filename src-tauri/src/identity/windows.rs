@@ -98,6 +98,7 @@ fn read_dns_computer_domain() -> Option<String> {
     normalize_computer_domain(&value)
 }
 
+#[cfg(any(windows, test))]
 fn normalize_computer_domain(value: &str) -> Option<String> {
     let value = value.trim().trim_end_matches('.');
     if value.is_empty() {
