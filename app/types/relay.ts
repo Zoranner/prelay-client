@@ -13,6 +13,9 @@ export type CatalogProviderProtocol =
 
 export type CatalogProviderAuthScheme = "bearer";
 
+/** 供应商目录的可信度分级：内部选型标签，与金融信用评级无关。 */
+export type ProviderRating = "AAA" | "AA" | "A" | "B" | "C";
+
 export interface CatalogProviderProtocolBaseUrl {
   protocol: CatalogProviderProtocol;
   base_url: string;
@@ -21,6 +24,7 @@ export interface CatalogProviderProtocolBaseUrl {
 export interface CatalogProvider {
   id: string;
   name: string;
+  rating: ProviderRating | null;
   auth_scheme: CatalogProviderAuthScheme;
   base_url: string;
   protocols: CatalogProviderProtocol[];

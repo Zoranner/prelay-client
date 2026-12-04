@@ -9,6 +9,7 @@ import {
   type ProviderTemplate,
   protocolLabel,
   providerTemplateForType,
+  providerTemplateLabel,
   providerTemplates,
 } from "~/utils/provider/templates";
 import {
@@ -64,7 +65,7 @@ export function useProviderForm(options: ProviderFormOptions) {
           option.providerType === options.provider()?.provider_type,
       )
       .map((option) => ({
-        label: option.label,
+        label: providerTemplateLabel(option),
         value: option.value,
       })),
   );

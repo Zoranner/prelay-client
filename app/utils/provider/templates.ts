@@ -1,8 +1,13 @@
-import type { CatalogProvider, UpstreamProtocol } from "~/types/relay";
+import type {
+  CatalogProvider,
+  ProviderRating,
+  UpstreamProtocol,
+} from "~/types/relay";
 
 export type ProviderTemplate = {
   value: string;
   label: string;
+  rating: ProviderRating | null;
   providerType: string;
   baseUrl: string;
   protocols: UpstreamProtocol[];
@@ -27,6 +32,15 @@ export function providerTemplateForType(
   );
 }
 
+/** 下拉展示名称：有评级时附在名称后，避免另起一列。 */
+export function providerTemplateLabel(
+  template: Pick<ProviderTemplate, "label" | "rating">,
+) {
+  return template.rating
+    ? `${template.label}（${template.rating}）`
+    : template.label;
+}
+
 export function catalogProviderTemplate(
   provider: CatalogProvider,
 ): ProviderTemplate {
@@ -39,6 +53,7 @@ export function catalogProviderTemplate(
   return {
     value: `catalog:${provider.id}`,
     label: provider.name,
+    rating: provider.rating ?? null,
     providerType: provider.id,
     baseUrl: provider.base_url,
     protocols: provider.protocols.flatMap((protocol) => {

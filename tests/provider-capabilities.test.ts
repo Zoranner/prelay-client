@@ -10,6 +10,7 @@ import {
 const catalogProvider = {
   id: "example",
   name: "示例供应商",
+  rating: "AA",
   auth_scheme: "bearer",
   base_url: "https://api.example.com",
   protocols: ["chat_completions", "responses", "images_generations"],
@@ -87,6 +88,7 @@ test("服务端目录供应商映射为表单协议、地址和模型", () => {
   expect(providerTemplateForType("example", [catalogProvider])).toEqual({
     value: "catalog:example",
     label: "示例供应商",
+    rating: "AA",
     providerType: "example",
     baseUrl: "https://api.example.com",
     protocols: ["openai", "responses", "images_generations"],
