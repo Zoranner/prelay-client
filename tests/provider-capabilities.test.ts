@@ -1,8 +1,11 @@
 import { expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
 
 import type { Provider } from "../app/types/relay";
 import { providerProtocolOptions } from "../app/utils/provider/capabilities";
 import {
+  protocolIcon,
+  protocolIconColor,
   protocolLabel,
   providerTemplateForType,
 } from "../app/utils/provider/templates";
@@ -82,6 +85,88 @@ test("供应商表格保留图像生成协议", () => {
 
 test("图像协议使用与其他协议同层的 API 名称", () => {
   expect(protocolLabel("images_generations")).toBe("Images Generations");
+});
+
+test("三种上游协议各有实心图标，未知协议回退为问号", () => {
+  expect(protocolIcon("chat_completions")).toBe("ph:chat-circle-text-fill");
+  expect(protocolIcon("openai")).toBe("ph:chat-circle-text-fill");
+  expect(protocolIcon("responses")).toBe("ph:robot-fill");
+  expect(protocolIcon("images_generations")).toBe("ph:image-fill");
+  expect(protocolIcon(null)).toBe("ph:question-fill");
+});
+
+test("协议图标沿用标签调色板的颜色", () => {
+  expect(protocolIconColor("chat_completions")).toBe(
+    "var(--st-palette-blue-500)",
+  );
+  expect(protocolIconColor("responses")).toBe("var(--st-palette-cyan-500)");
+  expect(protocolIconColor("images_generations")).toBe(
+    "var(--st-palette-amber-500)",
+  );
+});
+
+test("供应商表格协议列用徽标组件渲染，不再用标签", () => {
+  const list = readFileSync(
+    new URL("../app/components/providers/List.vue", import.meta.url),
+    "utf8",
+  );
+  const cell = list.slice(
+    list.indexOf("#cell-protocols"),
+    list.indexOf("#cell-status"),
+  );
+
+  expect(cell).toContain("<ProtocolBadge");
+  expect(cell).toContain(':protocol="protocol"');
+  expect(cell).not.toContain("<Tag");
+  expect(list).toContain('title: "协议", width: 128');
+
+  // 圆角块右下角的圆形标记超出方块 3px，容器不能裁剪。
+  const protocolsRule = list.slice(
+    list.indexOf(".protocols {"),
+    list.indexOf(".actions {", list.indexOf(".protocols {")),
+  );
+  expect(protocolsRule).not.toContain("overflow: hidden");
+});
+
+test("协议徽标用圆角矩形厂商底加右下角圆形图标", () => {
+  const badge = readFileSync(
+    new URL("../app/components/providers/ProtocolBadge.vue", import.meta.url),
+    "utf8",
+  );
+
+  expect(badge).toContain("icons/openai.svg");
+  expect(badge).toContain("protocol-badge__vendor");
+  expect(badge).toContain("protocol-badge__glyph");
+  expect(badge).toContain("protocol-badge__marker");
+  expect(badge).toContain('role="img"');
+  expect(badge).toContain("border-radius: var(--radius-lg)");
+  expect(badge).toContain("border-radius: 999px");
+  expect(badge).toContain("right: -3px");
+  expect(badge).toContain("bottom: -3px");
+  expect(badge).toContain(':src="vendor.icon"');
+  expect(badge).toContain("filter: var(--pr-monochrome-icon-filter)");
+  expect(badge).not.toContain("mask-image");
+  expect(badge).toContain("var(--st-table-row-bg, var(--st-bg-elevated))");
+});
+
+test("协议徽标主体保持中性，协议色只用于右下角标记", () => {
+  const badge = readFileSync(
+    new URL("../app/components/providers/ProtocolBadge.vue", import.meta.url),
+    "utf8",
+  );
+
+  // 主体底色与描边由文字色叠加得到，不掺协议色。
+  expect(badge).toContain("var(--st-text-primary) 7%");
+  expect(badge).toContain("var(--st-text-primary) 12%");
+
+  const bodyRule = badge.slice(
+    badge.indexOf(".protocol-badge {"),
+    badge.indexOf(".protocol-badge__vendor {"),
+  );
+  expect(bodyRule).not.toContain("var(--protocol-color)");
+
+  const markerRule = badge.slice(badge.indexOf(".protocol-badge__marker {"));
+  expect(markerRule).toContain("var(--protocol-color)");
 });
 
 test("服务端目录供应商映射为表单协议、地址和模型", () => {

@@ -30,11 +30,25 @@ const providerList = readFileSync(
   "utf8",
 );
 
-test("供应商列表在名称旁标记共享供应商", () => {
-  expect(providerList).toContain("isSharedProvider");
+test("供应商列表在名称旁标记共享方向", () => {
+  expect(providerList).toContain("isOwnProvider");
   expect(providerList).toContain("provider-share");
   expect(providerList.indexOf("provider-name-text")).toBeLessThan(
     providerList.indexOf("provider-share"),
+  );
+});
+
+test("名称旁用图标区分共享流入与共享出去的范围", () => {
+  expect(providerList).toContain("shareScope");
+  expect(providerList).toContain('icon: "ph:share-network"');
+  expect(providerList).toContain('icon: "ph:users-three"');
+  expect(providerList).not.toContain('icon: "ph:globe"');
+  expect(providerList).toContain("已共享给指定用户");
+  expect(providerList).toContain("已共享给所有用户");
+
+  // 自己创建且不共享时不显示任何共享标记。
+  expect(providerList).toContain(
+    'return provider.visibility === "private" ? null : provider.visibility;',
   );
 });
 

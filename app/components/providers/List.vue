@@ -6,15 +6,15 @@ import type { Provider } from "~/types/relay";
 import type { ProviderQuotaResponse } from "~/types/quota";
 import ProviderQuotaCell from "~/components/providers/quota/QuotaCell.vue";
 import ProviderSharedQuotaCell from "~/components/providers/quota/SharedQuotaCell.vue";
+import ProtocolBadge from "~/components/providers/ProtocolBadge.vue";
 import { identityAvatarSrc } from "~/utils/ui/avatar";
 import { providerProtocolOptions } from "~/utils/provider/capabilities";
-import { protocolLabel, protocolTagPalette } from "~/utils/provider/templates";
-import { isOwnProvider, isSharedProvider } from "~/utils/provider/ownership";
+import { isOwnProvider } from "~/utils/provider/ownership";
 
 type ProviderRow = Provider &
   Record<string, unknown> & {
     isOwn: boolean;
-    isShared: boolean;
+    shareScope: "received" | "selected" | "all" | null;
     ping: ReturnType<typeof pingStatus>;
     quota: ProviderQuotaResponse | null;
   };
@@ -43,7 +43,7 @@ const emit = defineEmits<{
 
 const columns = [
   { key: "name", title: "名称", width: 200, ellipsis: true },
-  { key: "protocols", title: "协议", minWidth: 260, ellipsis: true },
+  { key: "protocols", title: "协议", width: 128 },
   { key: "status", title: "状态", width: 100 },
   { key: "quota", title: "剩余额度", width: 180 },
   { key: "owner", title: "创建人", width: 128, ellipsis: true },
@@ -70,14 +70,41 @@ function pingStatus(providerId: string) {
 }
 
 const rows = computed<ProviderRow[]>(() =>
-  props.providers.map((provider) => ({
-    ...provider,
-    isOwn: isOwnProvider(provider, props.currentIdentityId),
-    isShared: isSharedProvider(provider, props.currentIdentityId),
-    ping: pingStatus(provider.id),
-    quota: props.quotaByProvider[provider.id] ?? null,
-  })),
+  props.providers.map((provider) => {
+    const isOwn = isOwnProvider(provider, props.currentIdentityId);
+    return {
+      ...provider,
+      isOwn,
+      shareScope: shareScope(provider, isOwn),
+      ping: pingStatus(provider.id),
+      quota: props.quotaByProvider[provider.id] ?? null,
+    };
+  }),
 );
+
+// 共享方向由归属决定：别人创建的只看流入，自己创建的只看共享出去的范围。
+function shareScope(
+  provider: Provider,
+  isOwn: boolean,
+): ProviderRow["shareScope"] {
+  if (!isOwn) return "received";
+  return provider.visibility === "private" ? null : provider.visibility;
+}
+
+const shareBadges = {
+  received: {
+    icon: "ph:share-network",
+    label: "由其他身份共享",
+  },
+  selected: {
+    icon: "ph:users-three",
+    label: "已共享给指定用户",
+  },
+  all: {
+    icon: "ph:users-three",
+    label: "已共享给所有用户",
+  },
+} as const;
 </script>
 
 <template>
@@ -100,12 +127,17 @@ const rows = computed<ProviderRow[]>(() =>
             >{{ row.name || row.provider_type }}</span
           >
           <span
-            v-if="row.isShared"
+            v-if="row.shareScope"
             class="provider-share"
-            aria-label="共享供应商"
-            title="共享供应商"
+            :class="{
+              'provider-share--outgoing':
+                row.shareScope === 'selected' || row.shareScope === 'all',
+            }"
+            role="img"
+            :aria-label="shareBadges[row.shareScope].label"
+            :title="shareBadges[row.shareScope].label"
           >
-            <Icon icon="ph:share-network" size="14" />
+            <Icon :icon="shareBadges[row.shareScope].icon" size="14" />
           </span>
         </span>
         <small :title="row.base_url">{{ row.base_url }}</small>
@@ -113,14 +145,11 @@ const rows = computed<ProviderRow[]>(() =>
     </template>
     <template #cell-protocols="{ row }">
       <div class="protocols">
-        <Tag
+        <ProtocolBadge
           v-for="protocol in providerProtocolOptions(row)"
           :key="protocol"
-          size="small"
-          :palette="protocolTagPalette(protocol)"
-        >
-          {{ protocolLabel(protocol) }}
-        </Tag>
+          :protocol="protocol"
+        />
       </div>
     </template>
     <template #cell-status="{ row }">
@@ -234,6 +263,10 @@ const rows = computed<ProviderRow[]>(() =>
   color: var(--st-text-muted);
 }
 
+.provider-share--outgoing {
+  color: var(--st-primary);
+}
+
 .cell-ellipsis {
   display: block;
   overflow: hidden;
@@ -272,7 +305,7 @@ const rows = computed<ProviderRow[]>(() =>
 
 .protocols {
   min-width: 0;
-  overflow: hidden;
+  gap: var(--spacing-sm);
 }
 
 .actions {

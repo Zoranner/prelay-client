@@ -382,12 +382,16 @@ test("身份目录命令只读取非敏感展示字段", () => {
   expect(relayCommand).toContain('"identity_directory_list"');
 });
 
-test("供应商表单的协议地址由目录声明键只读、其余可覆盖", () => {
+test("供应商表单的地址只读展示，保存仍按目录值提交", () => {
   expect(providerSource).toContain('label="Base URL"');
-  expect(providerSource).toContain('v-model="protocolBaseUrls[protocol]"');
   expect(providerSource).toContain("protocolBaseUrls[protocol].trim() || null");
   expect(providerSource).toContain("isProtocolManaged(protocol)");
-  expect(providerSource).not.toContain("默认 Base URL");
+  expect(providerSource).not.toMatch(
+    /<Input[\s\S]{0,120}v-model="protocolBaseUrls\[protocol\]"/,
+  );
+  expect(providerSource).not.toMatch(
+    /<Select[\s\S]{0,120}v-model="upstreamProtocols"/,
+  );
 });
 
 test("供应商操作使用带提示的图标按钮", () => {
@@ -405,24 +409,21 @@ test("供应商协议按目录只读展示，目录声明的地址由目录管�
   expect(providerSource).toMatch(
     /<span class="protocol-label">\s*\{\{ protocolLabel\(protocol\) \}\}/,
   );
-  expect(providerSource).not.toMatch(
-    /<Select[\s\S]{0,120}v-model="upstreamProtocols"/,
-  );
-  expect(providerSource).toMatch(
-    /<Input[\s\S]{0,120}v-model="protocolBaseUrls\[protocol\]"/,
-  );
-  expect(providerSource).toContain("isProtocolManaged(protocol)");
+  expect(providerSource).toMatch(/<ProtocolBadge[\s\S]{0,40}compact \/>/);
+  expect(providerSource).not.toContain("protocol-hint");
+  expect(providerSource).toContain('class="protocol-address"');
   expect(providerSource).toContain("managedProtocols");
 });
 
-test("活动表使用共用的协议 Tag 颜色", () => {
+test("活动表复用供应商页的协议徽标", () => {
   const requestTable = readFileSync(
     new URL("../app/components/activity/Table.vue", import.meta.url),
     "utf8",
   );
 
-  expect(requestTable).toContain("protocolTagPalette");
-  expect(requestTable).toContain("<Tag");
+  expect(requestTable).toContain("ProtocolBadge");
+  expect(requestTable).toContain(':protocol="row.protocol_in"');
+  expect(requestTable).not.toContain("protocolTagPalette");
   expect(requestTable).not.toContain("function protocolLabel");
 });
 

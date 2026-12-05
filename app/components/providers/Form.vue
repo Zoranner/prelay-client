@@ -20,6 +20,7 @@ import { modelCatalogLabel } from "~/stores/modelCatalog";
 import ProviderModelToggles, {
   type ProviderModelToggle,
 } from "~/components/providers/ModelToggles.vue";
+import ProtocolBadge from "~/components/providers/ProtocolBadge.vue";
 
 const props = defineProps<{
   provider?: Provider | null;
@@ -150,31 +151,24 @@ const retiredNotice = computed(() => props.retired || retiredProvider.value);
             :disabled="canEdit === false || pending"
           />
         </FormField>
-        <Input
-          v-model="baseUrl"
-          label="Base URL"
-          type="url"
-          :disabled="canEdit === false || pending"
-        />
+        <Input v-model="baseUrl" label="Base URL" type="url" disabled />
         <div class="protocol-urls" aria-label="支持协议">
           <div
             v-for="protocol in orderedUpstreamProtocols"
             :key="protocol"
             class="protocol-url-row"
           >
-            <span class="protocol-label">{{ protocolLabel(protocol) }}</span>
-            <Input
-              v-model="protocolBaseUrls[protocol]"
-              :placeholder="baseUrl || '填写协议地址'"
-              :disabled="
-                canEdit === false || pending || isProtocolManaged(protocol)
-              "
-              :title="
-                isProtocolManaged(protocol)
-                  ? '该地址由供应商目录统一管理'
-                  : undefined
-              "
-            />
+            <span class="protocol-name">
+              <ProtocolBadge :protocol="protocol" compact />
+              <span class="protocol-label">{{ protocolLabel(protocol) }}</span>
+            </span>
+            <span
+              v-if="isProtocolManaged(protocol)"
+              class="protocol-address"
+              :title="protocolBaseUrls[protocol]"
+            >
+              {{ protocolBaseUrls[protocol] }}
+            </span>
             <Button
               v-if="protocol !== 'images_generations'"
               square
@@ -280,15 +274,39 @@ const retiredNotice = computed(() => props.retired || retiredProvider.value);
 }
 .protocol-urls {
   display: grid;
+  gap: var(--spacing-xs);
+}
+.protocol-url-row {
+  padding: 5px var(--spacing-sm);
+  border: 1px solid var(--st-border-subtle);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--st-text-primary) 3%, transparent);
+}
+
+.protocol-name {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
   gap: var(--spacing-sm);
 }
-.protocol-url-row > :nth-child(2) {
-  flex: 1;
-}
+
 .protocol-label {
-  width: 160px;
-  flex: 0 0 160px;
-  color: var(--st-text-secondary);
+  min-width: 0;
+  overflow: hidden;
+  color: var(--st-text-primary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.protocol-address {
+  flex: 0 1 auto;
+  max-width: 46%;
+  min-width: 0;
+  color: var(--st-text-muted);
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 @media (max-width: 720px) {
@@ -296,8 +314,8 @@ const retiredNotice = computed(() => props.retired || retiredProvider.value);
     align-items: stretch;
     flex-direction: column;
   }
-  .protocol-label {
-    width: auto;
+  .protocol-address {
+    max-width: 100%;
     flex-basis: auto;
   }
 }

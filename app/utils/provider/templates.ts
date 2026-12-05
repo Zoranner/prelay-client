@@ -108,6 +108,14 @@ export function catalogProviderTemplate(
 
 export type ProtocolTagPalette = "blue" | "cyan" | "violet" | "amber" | "gray";
 
+const paletteColorVars: Record<ProtocolTagPalette, string> = {
+  blue: "var(--st-palette-blue-500)",
+  cyan: "var(--st-palette-cyan-500)",
+  violet: "var(--st-palette-violet-500)",
+  amber: "var(--st-palette-amber-500)",
+  gray: "var(--st-palette-gray-500)",
+};
+
 export function protocolLabel(protocol: string | null) {
   return protocol === "responses"
     ? "Responses"
@@ -116,6 +124,25 @@ export function protocolLabel(protocol: string | null) {
       : protocol === "images_generations"
         ? "Images Generations"
         : "-";
+}
+
+/**
+ * 协议图标：对话、智能体、图像生成各用一个实心图标。
+ * Responses 只被 Codex 等智能体使用（wire_api = responses），用机器人表示这条专用通道。
+ */
+export function protocolIcon(protocol: string | null) {
+  return protocol === "responses"
+    ? "ph:robot-fill"
+    : protocol === "openai" || protocol === "chat_completions"
+      ? "ph:chat-circle-text-fill"
+      : protocol === "images_generations"
+        ? "ph:image-fill"
+        : "ph:question-fill";
+}
+
+/** 协议色只用于徽标右下角的圆形标记，主体保持中性以突出厂商标志。 */
+export function protocolIconColor(protocol: string | null) {
+  return paletteColorVars[protocolTagPalette(protocol)];
 }
 
 export function protocolTagPalette(
