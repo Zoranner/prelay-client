@@ -22,10 +22,10 @@ export type EndpointProviderModelOption = {
 };
 
 export type EndpointProviderOption = {
-  icon?: string;
-  iconClass?: string;
   label: string;
   value: string;
+  /** 由其他身份共享而来，下拉用 trailing 插槽在右侧标记。 */
+  shared?: boolean;
 };
 
 type ProviderOwnership = Pick<Provider, "owner_identity_id">;
@@ -37,12 +37,7 @@ export function providerOptionLabel(
   return {
     label: provider.name || provider.id,
     value: provider.id,
-    ...(isSharedProvider(provider, identityId)
-      ? {
-          icon: "ph:share-network",
-          iconClass: "endpoint-provider-share-icon",
-        }
-      : {}),
+    ...(isSharedProvider(provider, identityId) ? { shared: true } : {}),
   };
 }
 
@@ -155,7 +150,8 @@ export type EndpointMappingFailure = {
   title: string;
 };
 
-export type EndpointMappingIssue = "provider_unavailable" | "model_removed";
+export type EndpointMappingIssue =
+  "provider_unavailable" | "model_removed" | "model_disabled";
 
 export type EndpointMappingProvider = Pick<Provider, "id" | "name" | "models">;
 
@@ -186,8 +182,12 @@ export function endpointMappingIssue(
     model.model_name?.trim() ?? "",
   ];
   const providerModels = provider.models ?? [];
-  return identities.some((id) => id && providerModels.includes(id))
-    ? null
+  if (identities.some((id) => id && providerModels.includes(id))) {
+    return null;
+  }
+  // 供应商清单里没有这个模型：目录里还在就是被供应商禁用，目录里也没有才是下架。
+  return identities.some((id) => id && modelCatalogEntry(id))
+    ? "model_disabled"
     : "model_removed";
 }
 
@@ -202,13 +202,8 @@ export function endpointMappingProblems(
 }
 
 export function endpointMappingIssueLabel(issue: EndpointMappingIssue) {
-  return issue === "provider_unavailable" ? "供应商不可用" : "已下架";
-}
-
-export function endpointMappingIssueHint(issue: EndpointMappingIssue) {
-  return issue === "provider_unavailable"
-    ? "该供应商对当前身份不可用，请先移除这个模型映射。"
-    : "该供应商已经下架这个模型，请先移除或改选后再保存。";
+  if (issue === "provider_unavailable") return "供应商不可用";
+  return issue === "model_disabled" ? "供应商模型未启用" : "模型已下架";
 }
 
 export function checkEndpointMapping(

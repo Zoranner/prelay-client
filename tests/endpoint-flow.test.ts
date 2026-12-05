@@ -49,22 +49,19 @@ test("接入点用右侧图标标记共享供应商", () => {
     "utf8",
   );
   expect(endpointModels).toContain("isSharedProvider");
-  expect(endpointModels).toContain("ph:share-network");
-  expect(endpointModels).toContain("endpoint-provider-share-icon");
+  expect(endpointModels).toContain("shared: true");
   expect(endpointModels).not.toContain("共享自");
   expect(endpointModels).not.toContain("只读");
   expect(endpointForm).toContain("isSharedProvider");
   expect(endpointForm).not.toContain("共享自");
   expect(endpointForm).not.toContain("只读");
   expect(endpointPicker).toContain("endpoint-provider-share-icon");
-  expect(endpointPicker).toContain("order: 1");
-  expect(endpointPicker).toContain("~ div");
-  expect(endpointPicker).toContain("flex: 0 1 auto");
-  expect(endpointPicker).toContain("~ :not(div)");
-  expect(endpointPicker).toContain("margin-left: auto");
+  // 0.4.0 把 icon 包进 leading 容器，旧的 order 位移方案会失效。
+  expect(endpointPicker).toContain("#trailing");
+  expect(endpointPicker).toContain("ph:share-network");
+  expect(endpointPicker).not.toContain("order: 1");
   expect(endpointPicker).toContain('aria-selected="true"');
   expect(endpointPicker).toContain("--st-text-accent");
-  expect(endpointPicker).toContain("translateY(1px)");
   expect(endpointModelRow).toContain("ph:share-network");
   expect(endpointModelRow).toContain('title="共享供应商"');
   expect(endpointModelRow).toContain("model-row__name");
@@ -179,15 +176,20 @@ test("供应商下架模型后接入点标出旧映射并阻止无效保存", ()
   expect(endpointForm).toContain("endpointMappingProblems");
   expect(endpointForm).toContain("const invalidMappings");
   expect(endpointForm).toContain(":issue=");
-  expect(endpointForm).toContain("该接入点引用了已下架的模型");
+  // 顶部提示按实际原因生成，禁用与下架不再混为一句“已下架”。
+  expect(endpointForm).toContain("invalidSummary");
+  expect(endpointForm).toContain('issues.has("model_disabled") ? "已禁用"');
+  expect(endpointForm).toContain('issues.has("model_removed") ? "已下架"');
   expect(endpointForm).not.toContain("invalidMappingSummary");
-  expect(endpointForm).toContain("请先移除或改选已下架的模型。");
+  expect(endpointForm).toMatch(/notifications\.error\(invalidSummary\.value/);
   expect(endpointForm).toContain('title: "无法保存接入点"');
   expect(endpointForm).toContain("<Alert");
   expect(endpointModelRow).toContain("endpointMappingIssueLabel");
-  expect(endpointModelRow).toContain("endpointMappingIssueHint");
-  expect(endpointModelRow).toContain('semantic="error"');
+  expect(endpointModelRow).not.toContain("endpointMappingIssueHint");
+  // 问题映射用行级状态表达，不再在名字后挂红色胶囊。
+  expect(endpointModelRow).toContain("model-row--issue");
   expect(endpointModelRow).toContain("ph:warning-circle");
+  expect(endpointModelRow).not.toContain("<Tag");
 });
 
 test("新建接入点保持旧网页的名称和模型配置内容", () => {

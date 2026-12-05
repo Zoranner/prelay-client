@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import { Button, Popover, Select } from "@stellar/ui";
+import { Button, Icon, Popover, Select } from "@stellar/ui";
 
 type ProviderOption = {
-  icon?: string;
-  iconClass?: string;
   label: string;
   value: string;
+  shared?: boolean;
 };
 type UpstreamOption = { label: string; value: string };
 
@@ -47,7 +46,16 @@ const emit = defineEmits<{
           :options="providerOptions"
           @update:model-value="emit('update:providerId', $event)"
           @change="emit('selectProvider')"
-        />
+        >
+          <template #trailing="{ option }">
+            <Icon
+              v-if="option.shared"
+              icon="ph:share-network"
+              size="14"
+              class="endpoint-provider-share-icon"
+            />
+          </template>
+        </Select>
         <Select
           :model-value="upstreamModel"
           label="上游模型"
@@ -78,23 +86,12 @@ const emit = defineEmits<{
   gap: var(--spacing-md);
 }
 
-:global([role="option"] .endpoint-provider-share-icon) {
-  order: 1;
+.endpoint-provider-share-icon {
   color: var(--st-text-muted);
-  transform: translateY(1px);
 }
 
 :global([role="option"][aria-selected="true"] .endpoint-provider-share-icon) {
   color: var(--st-text-accent);
-}
-
-:global(.endpoint-provider-share-icon ~ div) {
-  flex: 0 1 auto;
-}
-
-:global(.endpoint-provider-share-icon ~ :not(div)) {
-  order: 2;
-  margin-left: auto;
 }
 
 @media (max-width: 640px) {

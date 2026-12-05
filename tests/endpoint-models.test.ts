@@ -3,6 +3,7 @@ import {
   availableEndpointModelsForProvider,
   checkEndpointMapping,
   endpointMappingIssue,
+  endpointMappingIssueLabel,
   endpointMappingProblems,
   endpointModelsForProvider,
   groupEndpointModels,
@@ -13,6 +14,16 @@ import {
 } from "../app/utils/model/endpoints";
 import { modelCatalogEntry, setModelCatalog } from "../app/stores/modelCatalog";
 import { readFileSync } from "node:fs";
+
+test("接入点模型分组卡片使用圆角外框", () => {
+  const form = readFileSync(
+    new URL("../app/components/endpoints/Form.vue", import.meta.url),
+    "utf8",
+  );
+  const start = form.lastIndexOf(".model-group {");
+  const rule = form.slice(start, form.indexOf(".model-group__header {", start));
+  expect(rule).toContain("border-radius: var(--radius-md)");
+});
 
 test("接入点候选顺序只在同一模型分组内上下调整", () => {
   const models = [
@@ -250,8 +261,7 @@ test("共享 Provider 选项保留原始 ID，名称不再拼接共享说明", (
 
   expect(source).toContain("export function providerOptionLabel");
   expect(source).toContain("export { isSharedProvider }");
-  expect(source).toContain("ph:share-network");
-  expect(source).toContain("endpoint-provider-share-icon");
+  expect(source).toContain("shared?: boolean");
   expect(source).not.toContain("owner_display_name");
   expect(source).not.toContain("共享自");
   expect(source).not.toContain("只读");
@@ -271,8 +281,7 @@ test("共享供应商名称保持简短，共享状态由右侧图标表达", ()
   expect(providerOptionLabel(provider, "viewer-1")).toEqual({
     label: "DeepSeek 开放平台",
     value: "provider-shared",
-    icon: "ph:share-network",
-    iconClass: "endpoint-provider-share-icon",
+    shared: true,
   });
   expect(providerOptionLabel(provider, "owner-1")).toEqual({
     label: "DeepSeek 开放平台",
@@ -371,6 +380,38 @@ test("接入点旧映射按供应商自己的模型清单判定失效", () => {
       providers,
     ),
   ).toBe("provider_unavailable");
+});
+
+test("目录仍有该模型但供应商禁用时标记为已禁用", () => {
+  setModelCatalog({
+    language_models: [{ id: "k3", display_name: "Kimi K3" } as never],
+    image_generation_models: [],
+    providers: [],
+  });
+  const providers = [{ id: "provider-a", name: "Provider A", models: [] }];
+
+  expect(
+    endpointMappingIssue(
+      { provider_id: "provider-a", upstream_model: "k3", model_name: "k3" },
+      providers,
+    ),
+  ).toBe("model_disabled");
+  // 目录里也没有这个模型时才是下架。
+  expect(
+    endpointMappingIssue(
+      {
+        provider_id: "provider-a",
+        upstream_model: "k3-retired",
+        model_name: "k3-retired",
+      },
+      providers,
+    ),
+  ).toBe("model_removed");
+  expect(endpointMappingIssueLabel("model_disabled")).toBe("供应商模型未启用");
+  expect(endpointMappingIssueLabel("model_removed")).toBe("模型已下架");
+  expect(endpointMappingIssueLabel("provider_unavailable")).toBe(
+    "供应商不可用",
+  );
 });
 
 test("接入点失效映射只保留模型与原因", () => {

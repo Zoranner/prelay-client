@@ -20,6 +20,7 @@ import {
 import {
   modelCatalogLabel,
   modelCatalogProviderModels,
+  useModelCatalog,
 } from "~/stores/modelCatalog";
 import EndpointModelRow from "~/components/endpoints/models/ModelRow.vue";
 import EndpointMappingPicker from "~/components/endpoints/models/MappingPicker.vue";
@@ -49,6 +50,7 @@ type EndpointModelDraft = Omit<EndpointModel, "model_name"> &
   Pick<EndpointModel, "model_name">;
 const name = ref("");
 const protocol = ref("openai");
+const { status: catalogStatus } = useModelCatalog();
 const models = ref<EndpointModelDraft[]>([]);
 const newModelForm = ref<ModelForm>(emptyModelForm());
 const newProviderForm = ref<ModelForm>(emptyModelForm());
@@ -64,8 +66,21 @@ const modelGroups = computed(() => groupEndpointModels(models.value));
 // 供应商下架模型后，接入点里留下的旧映射会被服务端清单校验拒绝；
 // 这里用同一份供应商清单提前标出来，保存前就能看到是哪个模型出问题。
 const invalidMappings = computed(() =>
-  endpointMappingProblems(models.value, props.providers),
+  catalogStatus.value === "ready"
+    ? endpointMappingProblems(models.value, props.providers)
+    : [],
 );
+const invalidSummary = computed(() => {
+  const issues = new Set(invalidMappings.value.map(({ issue }) => issue));
+  if (issues.has("provider_unavailable")) {
+    return "该接入点引用了不可用的供应商，请移除或改选后保存。";
+  }
+  const reasons = [
+    issues.has("model_disabled") ? "已禁用" : "",
+    issues.has("model_removed") ? "已下架" : "",
+  ].filter(Boolean);
+  return `该接入点引用了${reasons.join("或")}的模型，请移除或改选后保存。`;
+});
 const providerOptions = computed(() => [
   { label: "选择供应商", value: "" },
   ...availableProviders.value.map((provider) => ({
@@ -235,7 +250,7 @@ function submit() {
     return;
   }
   if (invalidMappings.value.length) {
-    notifications.error("请先移除或改选已下架的模型。", {
+    notifications.error(invalidSummary.value, {
       title: "无法保存接入点",
     });
     return;
@@ -294,7 +309,7 @@ function submit() {
         semantic="error"
         icon="ph:warning-circle"
       >
-        该接入点引用了已下架的模型，请移除或改选后保存。
+        {{ invalidSummary }}
       </Alert>
       <div class="model-list">
         <div v-for="group in modelGroups" :key="group.name" class="model-group">
@@ -397,12 +412,14 @@ function submit() {
   gap: var(--spacing-sm);
 }
 .model-group {
-  gap: var(--spacing-sm);
+  gap: 0;
   border: 1px solid var(--st-border);
+  border-radius: var(--radius-md);
   padding: var(--spacing-md);
 }
 .model-group__header {
   min-width: 0;
+  margin-bottom: var(--spacing-sm);
 }
 .model-group__header code {
   overflow: hidden;
@@ -411,7 +428,7 @@ function submit() {
 }
 .model-row {
   min-width: 0;
-  padding: var(--spacing-sm) 0 0 var(--spacing-md);
+  padding: var(--spacing-sm) 0 var(--spacing-sm) var(--spacing-md);
   border-top: 1px solid var(--st-border-divider);
 }
 </style>

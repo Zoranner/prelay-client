@@ -1,7 +1,6 @@
 <script setup lang="ts">
-import { Button, Icon, Tag } from "@stellar/ui";
+import { Button, Icon } from "@stellar/ui";
 import {
-  endpointMappingIssueHint,
   endpointMappingIssueLabel,
   type EndpointMappingIssue,
 } from "~/utils/model/endpoints";
@@ -22,10 +21,10 @@ const emit = defineEmits<{
 </script>
 
 <template>
-  <div class="model-row">
+  <div class="model-row" :class="{ 'model-row--issue': issue }">
     <div
       class="model-row__label"
-      :title="issue ? endpointMappingIssueHint(issue) : undefined"
+      :title="issue ? endpointMappingIssueLabel(issue) : undefined"
     >
       <span class="model-row__name">
         <small>{{ provider }} / {{ model }}</small>
@@ -37,10 +36,15 @@ const emit = defineEmits<{
         >
           <Icon icon="ph:share-network" size="14" />
         </span>
+        <Icon
+          v-if="issue"
+          icon="ph:warning-circle"
+          size="14"
+          class="model-row__issue"
+          role="img"
+          :aria-label="endpointMappingIssueLabel(issue)"
+        />
       </span>
-      <Tag v-if="issue" semantic="error" size="small" icon="ph:warning-circle">
-        {{ endpointMappingIssueLabel(issue) }}
-      </Tag>
     </div>
     <div class="model-row__actions">
       <Button
@@ -83,6 +87,17 @@ const emit = defineEmits<{
   min-width: 0;
   align-items: center;
   gap: var(--spacing-sm);
+}
+
+.model-row--issue {
+  background: color-mix(in srgb, var(--st-danger) 8%, transparent);
+  box-shadow: inset 2px 0 0 var(--st-danger);
+}
+
+.model-row__issue {
+  flex: 0 0 auto;
+  color: var(--st-danger);
+  transform: translateY(1px);
 }
 
 .model-row__name {
