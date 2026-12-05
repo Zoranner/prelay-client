@@ -41,17 +41,22 @@ test("活动页只读取和展示活动明细", () => {
   expect(table).not.toContain("端点");
   expect(table).toContain("模式");
   expect(table).toContain("接入点");
-  expect(table).toContain("供应商 / 上游模型");
+  expect(table).toContain("模型 / 供应商");
   expect(table).not.toContain('<th class="text-left">错误</th>');
   expect(table).not.toContain("上游请求 ID");
   expect(table).toContain("cell-status");
   expect(table).toContain("查看活动错误");
   expect(table).not.toContain("查看活动诊断");
   expect(table).toContain("v-if=\"row.status === 'failed'\"");
-  expect(table).toContain("activity-provider-model");
+  expect(table).toContain("activity-model");
   expect(table).toContain("activity-metric");
   expect(table).toContain("activity-content-nowrap");
-  expect(table).toContain('layout="auto"');
+  // 列宽固定后按列宽之和撑开：窄窗口横向滚动，模型列不再被容器挤窄。
+  expect(table).toContain('layout="fixed"');
+  expect(table).toContain('title: "模型 / 供应商", width: 184');
+  expect(table).toContain('title: "接入点", width: 100');
+  expect(table).toContain('title: "协议", width: 72');
+  expect(table).toContain('title: "状态", width: 84');
   expect(table).not.toMatch(
     /key: "input", title: "输入", width: \d+, ellipsis: true/,
   );
@@ -86,7 +91,7 @@ test("活动页只读取和展示活动明细", () => {
   const columns = [
     "时间",
     "接入点",
-    "供应商 / 上游模型",
+    "模型 / 供应商",
     "协议",
     "模式",
     "状态",
@@ -159,17 +164,25 @@ test("活动和仪表盘优先显示模型显示名并回退到目录或 ID", ()
   ).toBeUndefined();
 
   expect(activity).toContain("model_requested_display_name");
-  expect(activity).toContain("model_upstream_display_name");
   expect(activity).toContain("modelCatalogLabel");
   expect(activity).toContain("row.model_requested_display_name");
-  expect(activity).toContain("row.model_upstream_display_name");
   expect(activity).toContain("requestedModelTitle(row)");
-  expect(activity).toContain("upstreamModelTitle(row)");
   expect(breakdown).toContain("model_requested_display_name");
   expect(breakdown).toContain("modelCatalogLabel");
   expect(breakdown).toContain("{{ rowName(row) }}");
   expect(dashboard).toContain("model_requested_display_name");
   expect(dashboard).toContain("modelCatalogLabel");
+
+  // 请求模型与供应商合并成一列；供应商自己的上游模型名不在列表里重复。
+  expect(activity).toContain('title: "模型 / 供应商"');
+  expect(activity).not.toContain('title: "供应商 / 上游模型"');
+  expect(activity).toContain("modelSupplier(row)");
+  expect(activity).not.toContain("upstreamModelTitle");
+  expect(activity).not.toContain("model_upstream_display_name");
+
+  // 协议列复用供应商页的协议徽标。
+  expect(activity).toContain("ProtocolBadge");
+  expect(activity).not.toContain("protocolTagPalette");
 
   expect(activityPage).toContain(
     'invokeCommand<Activity[]>("stats_activities"',

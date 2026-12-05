@@ -11,9 +11,9 @@ import {
   Table,
   Tag,
 } from "@stellar/ui";
-import { protocolLabel, protocolTagPalette } from "~/utils/provider/templates";
 import { activityErrorText } from "~/utils/errors";
 import { modelCatalogLabel } from "~/stores/modelCatalog";
+import ProtocolBadge from "~/components/providers/ProtocolBadge.vue";
 
 type RequestTableRow = Activity & Record<string, unknown>;
 
@@ -39,27 +39,23 @@ const statusOptions = [
   { label: "失败", value: "failed" },
 ];
 const requestColumns = [
-  { key: "created_at", title: "时间", width: 160, ellipsis: true },
-  { key: "endpoint_name", title: "接入点", minWidth: 96 },
-  { key: "model_requested", title: "请求模型", ellipsis: true },
-  { key: "upstream", title: "供应商 / 上游模型" },
-  { key: "protocol_in", title: "协议" },
-  { key: "mode", title: "模式", width: 80, ellipsis: true },
-  { key: "status", title: "状态", width: 88, ellipsis: true },
-  { key: "input", title: "输入" },
-  { key: "output", title: "输出" },
-  { key: "latency", title: "耗时" },
+  { key: "created_at", title: "时间", width: 152, ellipsis: true },
+  { key: "endpoint_name", title: "接入点", width: 100, ellipsis: true },
+  { key: "model", title: "模型 / 供应商", width: 184 },
+  { key: "protocol_in", title: "协议", width: 72 },
+  { key: "mode", title: "模式", width: 72, ellipsis: true },
+  { key: "status", title: "状态", width: 84, ellipsis: true },
+  { key: "input", title: "输入", width: 108 },
+  { key: "output", title: "输出", width: 108 },
+  { key: "latency", title: "耗时", width: 132 },
 ];
 const visibleRequests = computed(() =>
   statusFilter.value === "all"
     ? props.requests
     : props.requests.filter((row) => row.status === statusFilter.value),
 );
-const tableRows = computed<RequestTableRow[]>(() =>
-  visibleRequests.value.map((request) => ({
-    ...request,
-    model_upstream: request.model_upstream ?? "-",
-  })),
+const tableRows = computed<RequestTableRow[]>(
+  () => visibleRequests.value as RequestTableRow[],
 );
 const selectedError = ref<Activity | null>(null);
 const workspaceExit = useWorkspaceExitGuard();
@@ -86,15 +82,15 @@ function requestedModelTitle(row: RequestTableRow) {
   return modelLabel(row.model_requested_display_name, row.model_requested);
 }
 
-function upstreamModelTitle(row: RequestTableRow) {
-  return modelLabel(row.model_upstream_display_name, row.model_upstream);
+// 模型列只展示请求模型与供应商；供应商自己的上游模型名不在这里重复。
+function modelSupplier(row: RequestTableRow) {
+  return row.provider_name || "-";
 }
 
-function upstreamTitle(row: RequestTableRow) {
-  return (
-    [row.provider_name, upstreamModelTitle(row)].filter(Boolean).join("\n") ||
-    "-"
-  );
+function modelTitle(row: RequestTableRow) {
+  const requested = requestedModelTitle(row);
+  const supplier = modelSupplier(row);
+  return supplier !== "-" ? `${requested}\n${supplier}` : requested;
 }
 
 function formatMetric(value: number | null, unit = "") {
@@ -154,7 +150,7 @@ function updateLimit(value: string | number | boolean | null) {
         :data="tableRows"
         empty-text="暂无活动"
         :loading="pending"
-        layout="auto"
+        layout="fixed"
         row-key="id"
         fixed-header
       >
@@ -165,31 +161,19 @@ function updateLimit(value: string | number | boolean | null) {
             >{{ row.endpoint_name ?? "-" }}</span
           >
         </template>
-        <template #cell-model_requested="{ row }">
-          <span
-            class="activity-content-nowrap"
-            :title="requestedModelTitle(row)"
-            >{{ requestedModelTitle(row) }}</span
-          >
-        </template>
-        <template #cell-upstream="{ row }">
-          <div class="activity-provider-model" :title="upstreamTitle(row)">
-            <span class="activity-provider-model__provider">{{
-              row.provider_name ?? "-"
+        <template #cell-model="{ row }">
+          <div class="activity-model" :title="modelTitle(row)">
+            <span class="activity-model__requested">{{
+              requestedModelTitle(row)
             }}</span>
-            <span class="activity-provider-model__model">{{
-              upstreamModelTitle(row)
+            <span class="activity-model__provider">{{
+              modelSupplier(row)
             }}</span>
           </div>
         </template>
         <template #cell-protocol_in="{ row }">
-          <Tag
-            size="small"
-            :title="protocolLabel(row.protocol_in)"
-            :palette="protocolTagPalette(row.protocol_in)"
-          >
-            {{ protocolLabel(row.protocol_in) }}
-          </Tag>
+          <ProtocolBadge v-if="row.protocol_in" :protocol="row.protocol_in" />
+          <span v-else>-</span>
         </template>
         <template #cell-mode="{ row }">
           {{
