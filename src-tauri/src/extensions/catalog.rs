@@ -213,10 +213,12 @@ fn rule_status(
     if action == ExtensionInstallAction::Partial {
         return Ok((action, affected));
     }
-    if !installed.is_empty() {
-        action = ExtensionInstallAction::Installed;
-    } else if action == ExtensionInstallAction::Install && switchable {
-        action = ExtensionInstallAction::Switch;
+    if action == ExtensionInstallAction::Install {
+        if !installed.is_empty() {
+            action = ExtensionInstallAction::Installed;
+        } else if switchable {
+            action = ExtensionInstallAction::Switch;
+        }
     }
     Ok((action, installed))
 }
@@ -350,6 +352,35 @@ mod tests {
         let (action, installed) =
             rule_status(home, &state, &clients, &rule_package("alpha")).unwrap();
         assert_eq!(action, ExtensionInstallAction::Installed);
+        assert_eq!(installed, clients.to_vec());
+    }
+
+    #[test]
+    fn an_outdated_rule_reports_update() {
+        let directory = tempdir().unwrap();
+        let home = directory.path();
+        let target = home.join(".codex").join("AGENTS.md");
+        fs::create_dir_all(target.parent().unwrap()).unwrap();
+        fs::write(&target, "# Alpha\n").unwrap();
+        let mut rules = RuleState::default();
+        rules.targets.insert(
+            normalize_path(&target),
+            RuleEntry {
+                package: "alpha".to_string(),
+                version: "v0.9.0".to_string(),
+                commit_sha: "abc".to_string(),
+                content_hash: hash_bytes(b"# Alpha\n"),
+                state: PluginState::Installed,
+            },
+        );
+        write_rules(home, ExtensionHost::Codex, &rules).unwrap();
+        let state = HostState::load(home, ExtensionHost::Codex).unwrap();
+        let clients = [AgentClient::CodexCli];
+
+        let (action, installed) =
+            rule_status(home, &state, &clients, &rule_package("alpha")).unwrap();
+
+        assert_eq!(action, ExtensionInstallAction::Update);
         assert_eq!(installed, clients.to_vec());
     }
 
