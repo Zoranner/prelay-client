@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: "ExtensionInstallDrawer" });
 
-import { Button, Icon, Loading, Drawer, Select, Tag } from "@stellar/ui";
+import { Button, Icon, Loading, Drawer, MultiSelect, Tag } from "@stellar/ui";
 import type { AgentClient, ExtensionCatalogPackage } from "~/types/relay";
 import McpInstallForm from "~/components/extensions/install/McpForm.vue";
 import {
@@ -65,7 +65,9 @@ const selectableClients = computed(() =>
     extensionSupportsClient(props.extension?.artifacts ?? [], client),
   ),
 );
-const clientOptions = computed(() => [
+const clientOptions = computed<
+  { value: AgentClient; label: string; disabled: boolean }[]
+>(() => [
   {
     value: "codexCli",
     label: "Codex CLI",
@@ -171,12 +173,11 @@ watch(
         </Tag>
       </header>
       <div class="extension-install-drawer__target">
-        <Select
+        <MultiSelect
           :model-value="selectedClients"
           :options="clientOptions"
           label="安装到智能体"
           placeholder="选择智能体"
-          multiple
           @update:model-value="selectClients"
         />
       </div>

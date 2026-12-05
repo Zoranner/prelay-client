@@ -46,13 +46,13 @@ const quotaMode = ref<ShareMode>("unlimited");
 const quotaRule = ref<QuotaRule>(ruleFromQuota(null));
 const savedSnapshot = ref("");
 
-const visibilityOptions = [
+const visibilityOptions: { label: string; value: ProviderVisibility }[] = [
   { label: "不共享", value: "private" },
   { label: "指定用户", value: "selected" },
   { label: "所有用户", value: "all" },
 ];
 
-const modeOptions = [
+const modeOptions: { label: string; value: ShareMode }[] = [
   { label: "不限额", value: "unlimited" },
   { label: "限额", value: "limited" },
 ];

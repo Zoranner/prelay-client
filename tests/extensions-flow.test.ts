@@ -194,7 +194,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(installDrawer).toContain("`${actionLabel}扩展`");
   expect(installDrawer).toContain('label="安装到智能体"');
   expect(installDrawer).toContain('placeholder="选择智能体"');
-  expect(installDrawer).toContain("multiple");
+  expect(installDrawer).toContain("<MultiSelect");
   expect(installDrawer).toContain("synchronizeExtensionInstallSelection");
   expect(installDrawer).toContain("function selectClients");
   expect(installJobs).toContain("extension_target_exists");
