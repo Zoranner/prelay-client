@@ -3,7 +3,8 @@ import { readFileSync } from "node:fs";
 
 import type { CatalogProvider } from "../app/types/relay";
 import {
-  providerTemplateLabel,
+  compareProviderTemplates,
+  providerTemplateOption,
   providerTemplates,
 } from "../app/utils/provider/templates";
 
@@ -37,20 +38,64 @@ test("未评级条目保持空评级", () => {
   expect(template?.rating).toBeNull();
 });
 
-test("供应商下拉在名称后展示评级", () => {
-  expect(providerTemplateLabel({ label: "示例供应商", rating: "AA" })).toBe(
-    "示例供应商（AA）",
-  );
-  expect(providerTemplateLabel({ label: "示例供应商", rating: null })).toBe(
-    "示例供应商",
-  );
+test("供应商下拉把评级作为标签传入，名称保持纯文本", () => {
+  const [template] = providerTemplates([catalogProvider()]);
+
+  expect(providerTemplateOption(template!)).toEqual({
+    value: "catalog:example",
+    label: "示例供应商",
+    tag: "AA",
+    tagSemantic: "info",
+  });
 });
 
-test("供应商表单下拉使用带评级的展示名称", () => {
+test("未评级条目不生成标签", () => {
+  const [template] = providerTemplates([catalogProvider({ rating: null })]);
+
+  expect(providerTemplateOption(template!)).toEqual({
+    value: "catalog:example",
+    label: "示例供应商",
+  });
+});
+
+test("五档评级各自使用不同配色", () => {
+  const colors = (["AAA", "AA", "A", "B", "C"] as const).map((rating) => {
+    const option = providerTemplateOption({
+      value: `catalog:${rating}`,
+      label: rating,
+      rating,
+    });
+
+    return "tagSemantic" in option ? option.tagSemantic : option.tagPalette;
+  });
+
+  expect(new Set(colors).size).toBe(5);
+});
+
+test("下拉先按评级从高到低，再按名称首字母排序", () => {
+  const sorted = providerTemplates([
+    catalogProvider({ id: "b-beta", name: "Beta", rating: "B" }),
+    catalogProvider({ id: "aa-zeta", name: "Zeta", rating: "AA" }),
+    catalogProvider({ id: "none-delta", name: "delta", rating: null }),
+    catalogProvider({ id: "aaa-omega", name: "Omega", rating: "AAA" }),
+    catalogProvider({ id: "aa-alpha", name: "alpha", rating: "AA" }),
+  ]).sort(compareProviderTemplates);
+
+  expect(sorted.map((template) => template.value)).toEqual([
+    "catalog:aaa-omega",
+    "catalog:aa-alpha",
+    "catalog:aa-zeta",
+    "catalog:b-beta",
+    "catalog:none-delta",
+  ]);
+});
+
+test("供应商表单下拉排序后映射为选项", () => {
   const composable = readFileSync(
     new URL("../app/composables/providerForm.ts", import.meta.url),
     "utf8",
   );
 
-  expect(composable).toContain("providerTemplateLabel(option)");
+  expect(composable).toContain(".sort(compareProviderTemplates)");
+  expect(composable).toContain(".map(providerTemplateOption)");
 });

@@ -7,9 +7,10 @@ import type {
 } from "~/types/relay";
 import {
   type ProviderTemplate,
+  compareProviderTemplates,
   protocolLabel,
   providerTemplateForType,
-  providerTemplateLabel,
+  providerTemplateOption,
   providerTemplates,
 } from "~/utils/provider/templates";
 import {
@@ -64,10 +65,8 @@ export function useProviderForm(options: ProviderFormOptions) {
           !option.deprecated ||
           option.providerType === options.provider()?.provider_type,
       )
-      .map((option) => ({
-        label: providerTemplateLabel(option),
-        value: option.value,
-      })),
+      .sort(compareProviderTemplates)
+      .map(providerTemplateOption),
   );
   const providerTemplate = ref("");
   const name = ref("");

@@ -32,13 +32,51 @@ export function providerTemplateForType(
   );
 }
 
-/** 下拉展示名称：有评级时附在名称后，避免另起一列。 */
-export function providerTemplateLabel(
-  template: Pick<ProviderTemplate, "label" | "rating">,
+/** 评级标签配色：档位越高越靠近成功色，A 档保持中性。 */
+const ratingTagStyles = {
+  AAA: { tagSemantic: "success" },
+  AA: { tagSemantic: "info" },
+  A: { tagPalette: "gray" },
+  B: { tagSemantic: "warning" },
+  C: { tagSemantic: "error" },
+} as const;
+
+const ratingOrder: Record<ProviderRating, number> = {
+  AAA: 0,
+  AA: 1,
+  A: 2,
+  B: 3,
+  C: 4,
+};
+
+/** 评级排序权重：档位从高到低，未评级排在已评级之后。 */
+export function providerRatingRank(rating: ProviderRating | null) {
+  return rating ? ratingOrder[rating] : Object.keys(ratingOrder).length;
+}
+
+/** 下拉顺序：先按评级从高到低，同档按名称首字母。 */
+export function compareProviderTemplates(
+  left: Pick<ProviderTemplate, "label" | "rating">,
+  right: Pick<ProviderTemplate, "label" | "rating">,
 ) {
+  const byRating =
+    providerRatingRank(left.rating) - providerRatingRank(right.rating);
+  if (byRating !== 0) return byRating;
+
+  return left.label.localeCompare(right.label, "zh-CN", {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+/** 下拉选项：名称与评级标签分开传，评级不拼进名称文本。 */
+export function providerTemplateOption(
+  template: Pick<ProviderTemplate, "value" | "label" | "rating">,
+) {
+  const option = { value: template.value, label: template.label };
   return template.rating
-    ? `${template.label}（${template.rating}）`
-    : template.label;
+    ? { ...option, tag: template.rating, ...ratingTagStyles[template.rating] }
+    : option;
 }
 
 export function catalogProviderTemplate(
