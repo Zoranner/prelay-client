@@ -12,6 +12,7 @@ defineProps<{
 }>();
 
 const route = useRoute();
+const router = useRouter();
 const { invokeCommand } = useRelayCommand();
 const { bootstrap, setBootstrap } = useRelayStore();
 const extensionSyncing = useExtensionCatalog().syncing;
@@ -27,6 +28,20 @@ const displayName = computed(() => bootstrap.value?.display_name ?? "当前用�
 const avatarSrc = computed(() =>
   identityAvatarSrc(bootstrap.value?.identity_id ?? "current-user"),
 );
+// 点击即高亮，不等页面挂载完成；导航落定或失败后交还给真实路由。
+const pendingPath = ref<string | null>(null);
+const activePath = computed(() => pendingPath.value ?? route.path);
+const stopAfterEach = router.afterEach(() => {
+  pendingPath.value = null;
+});
+const removeErrorHandler = router.onError(() => {
+  pendingPath.value = null;
+});
+
+onBeforeUnmount(() => {
+  stopAfterEach();
+  removeErrorHandler();
+});
 
 onMounted(async () => {
   if (bootstrap.value) return;
@@ -45,10 +60,12 @@ onMounted(async () => {
         <SidebarItem
           v-for="item in navigation"
           :key="item.path"
-          :active="route.path === item.path"
+          class="dashboard-nav-link"
+          :active="activePath === item.path"
           :icon="item.icon"
           :label="item.label"
           :to="item.path"
+          @click="pendingPath = item.path"
         >
           <template
             v-if="item.path === '/extensions' && extensionSyncing"
@@ -135,6 +152,11 @@ onMounted(async () => {
   right: 6px;
   color: var(--st-text-secondary);
   animation: dashboard-nav-spin 800ms linear infinite;
+}
+
+/* 选中态的背景渐变不可插值，阴影和文字却会走组件库的 150ms 过渡，造成两段切换。 */
+.dashboard-nav-link {
+  transition: none;
 }
 
 @keyframes dashboard-nav-spin {

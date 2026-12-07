@@ -17,6 +17,14 @@ test("桌面壳层按仪表盘组织客户端入口", () => {
   expect(navigation).toContain('label: "扩展"');
   expect(navigation).toContain('label: "活动"');
   expect(navigation).not.toContain('label="设置"');
+  // 导航高亮先跟随点击，导航落定后交还真实路由。
+  expect(navigation).toContain("pendingPath");
+  expect(navigation).toContain("activePath");
+  expect(navigation).toContain("router.afterEach");
+  expect(navigation).toContain("router.onError");
+  // 选中态背景与阴影必须同帧落定，不能一半瞬时、一半走 150ms 过渡。
+  expect(navigation).toContain("dashboard-nav-link");
+  expect(navigation).toContain("transition: none");
   expect(titlebar).toContain('aria-label="设置"');
   expect(app).not.toContain("app-nav");
 });
