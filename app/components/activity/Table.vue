@@ -59,6 +59,8 @@ const tableRows = computed<RequestTableRow[]>(
 );
 const selectedError = ref<Activity | null>(null);
 const workspaceExit = useWorkspaceExitGuard();
+// 两行 18px 文本加上下内边距与分隔线实测 55px；虚拟滚动用它估算尚未测量的行。
+const ACTIVITY_ROW_HEIGHT = 55;
 let errorExitRegistration:
   ReturnType<typeof workspaceExit.register> | undefined;
 const errorDialogOpen = computed({
@@ -153,6 +155,8 @@ function updateLimit(value: string | number | boolean | null) {
         layout="fixed"
         row-key="id"
         fixed-header
+        virtual
+        :estimated-row-height="ACTIVITY_ROW_HEIGHT"
       >
         <template #cell-endpoint_name="{ row }">
           <span

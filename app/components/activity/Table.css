@@ -29,7 +29,6 @@
 .activity-table__grid {
   min-height: 0;
   flex: 1;
-  overflow: auto;
 }
 
 .activity-model {
