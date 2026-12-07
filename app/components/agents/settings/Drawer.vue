@@ -7,7 +7,7 @@ import type { AgentConfiguration } from "~/utils/agent/settings";
 import ChatGptSettingsForm from "~/components/agents/settings/forms/ChatGpt.vue";
 import CodexSettingsForm from "~/components/agents/settings/forms/Codex.vue";
 
-type SelectOption = { description?: string; label: string; value: string };
+type SelectOption = { label: string; modelCount?: string; value: string };
 
 defineProps<{
   activeClient: AgentClient;

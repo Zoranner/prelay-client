@@ -79,7 +79,7 @@ test("智能体工作区按客户端状态、内容与设置职责分层", () =>
     "groupEndpointModels(endpoint.models)",
   );
   expect(settings).toContain(
-    "description: `${groupEndpointModels(endpoint.models).length} 个模型`",
+    "modelCount: `${groupEndpointModels(endpoint.models).length} 个模型`",
   );
   expect(settings).not.toContain(
     "endpoint.models.map(({ model_name, upstream_model })",

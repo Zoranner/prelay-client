@@ -103,7 +103,7 @@ export function useAgentSettings(options: AgentSettingsOptions) {
     const endpointOptions = options.endpoints.value.map((endpoint) => ({
       value: endpoint.id,
       label: endpoint.name,
-      description: `${groupEndpointModels(endpoint.models).length} 个模型`,
+      modelCount: `${groupEndpointModels(endpoint.models).length} 个模型`,
     }));
     return endpointOptions;
   }

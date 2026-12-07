@@ -6,7 +6,7 @@ import type { ChatGptSettingsDraft } from "~/utils/agent/settings";
 type SelectOption = {
   value: string;
   label: string;
-  description?: string;
+  modelCount?: string;
   catalogModel?: CatalogLanguageModelResponse;
 };
 

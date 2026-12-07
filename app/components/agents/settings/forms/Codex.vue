@@ -12,7 +12,7 @@ import {
 type SelectOption = {
   value: string;
   label: string;
-  description?: string;
+  modelCount?: string;
   catalogModel?: CatalogLanguageModelResponse;
 };
 
@@ -82,7 +82,13 @@ function updateModel(value: string | number) {
         label="接入点"
         placeholder="选择接入点"
         :options="endpointOptions"
-      />
+      >
+        <template #trailing="{ option }">
+          <span v-if="option.modelCount" class="agent-settings__count">
+            {{ option.modelCount }}
+          </span>
+        </template>
+      </Select>
       <Select
         :model-value="model.model"
         label="默认模型"
@@ -246,5 +252,10 @@ function updateModel(value: string | number) {
 }
 .agent-settings__value {
   width: 168px;
+}
+.agent-settings__count {
+  color: var(--st-text-muted);
+  font-size: 12px;
+  line-height: 1;
 }
 </style>
