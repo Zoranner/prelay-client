@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import type { Activity } from "~/types/relay";
 import { Button } from "@stellar/ui";
 import RequestTable from "~/components/activity/Table.vue";
 import PanelSection from "~/components/shell/layout/PanelSection.vue";
 import { modelCatalogLabel } from "~/stores/modelCatalog";
 
-const { pending, invokeCommand } = useRelayCommand();
-const activities = ref<Activity[]>([]);
-const limit = ref(100);
+const feed = useActivityFeed();
+const { activities, limit, initialLoading, refreshing } = feed;
+// 导航先画工具栏和骨架，行放到下一帧再挂载，避免切页高亮被行渲染阻塞。
+const rowsReady = ref(false);
+let rowsFrame = 0;
 const activityRows = computed(() =>
   activities.value.map((activity) => ({
     ...activity,
@@ -21,17 +22,21 @@ const activityRows = computed(() =>
       activity.model_upstream,
   })),
 );
-async function loadActivities() {
-  try {
-    activities.value = await invokeCommand<Activity[]>("stats_activities", {
-      limit: limit.value,
-    });
-  } catch {
-    // The command composable exposes the stable error to this view.
-  }
-}
+const tableRows = computed(() => (rowsReady.value ? activityRows.value : []));
+const tablePending = computed(() => initialLoading.value || !rowsReady.value);
 
-onMounted(loadActivities);
+onMounted(() => {
+  void feed.ensureLoaded();
+  rowsFrame = requestAnimationFrame(() => {
+    rowsFrame = requestAnimationFrame(() => {
+      rowsReady.value = true;
+    });
+  });
+});
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(rowsFrame);
+});
 </script>
 
 <template>
@@ -42,17 +47,18 @@ onMounted(loadActivities);
           semantic="primary"
           variant="solid"
           icon="ph:arrows-clockwise"
-          :disabled="pending"
-          @click="loadActivities"
+          :disabled="initialLoading || refreshing"
+          @click="feed.refresh()"
         >
-          {{ pending ? "刷新中..." : "刷新" }}
+          {{ initialLoading || refreshing ? "刷新中..." : "刷新" }}
         </Button>
       </template>
       <RequestTable
-        v-model:limit="limit"
-        :pending="pending"
-        :requests="activityRows"
-        @reload="loadActivities"
+        :limit="limit"
+        :pending="tablePending"
+        :requests="tableRows"
+        @update:limit="feed.setLimit"
+        @reload="feed.refresh"
       />
     </PanelSection>
   </main>

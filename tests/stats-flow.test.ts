@@ -22,7 +22,9 @@ test("活动页只读取和展示活动明细", () => {
     new URL("../app/types/relay.ts", import.meta.url),
     "utf8",
   );
-  expect(stats).toContain('"stats_activities"');
+  expect(stats).toContain("useActivityFeed");
+  // 活动明细由数据层统一读取，页面不再直接持有命令调用。
+  expect(stats).not.toContain('"stats_activities"');
   expect(stats).not.toContain('"stats_overview"');
   expect(stats).not.toContain('"stats_models"');
   expect(stats).not.toContain('"stats_providers"');
@@ -72,8 +74,13 @@ test("活动页只读取和展示活动明细", () => {
   expect(table).not.toContain("<details");
   expect(table).toContain("requestColumns");
   expect(table).toContain("fixed-header");
+  // 虚拟滚动由组件库承担，页面只给出估算行高；滚动容器归组件内部。
+  expect(table).toContain("virtual");
+  // 估算行高取实测值：两行 18px 文本 + 上下内边距 + 分隔线。
+  expect(table).toContain("ACTIVITY_ROW_HEIGHT = 55");
+  expect(table).toContain(':estimated-row-height="ACTIVITY_ROW_HEIGHT"');
   expect(table).toContain("activity-table__grid");
-  expect(tableStyles).toContain("overflow: auto");
+  expect(tableStyles).not.toMatch(/\.activity-table__grid\s*\{[^}]*overflow/);
   expect(table).not.toContain("<EmptyState");
   expect(table).toContain('empty-text="暂无活动"');
   expect(table).toContain(':loading="pending"');
@@ -119,6 +126,10 @@ test("活动页只读取和展示活动明细", () => {
 test("活动和仪表盘优先显示模型显示名并回退到目录或 ID", () => {
   const activity = readFileSync(
     new URL("../app/components/activity/Table.vue", import.meta.url),
+    "utf8",
+  );
+  const activityFeed = readFileSync(
+    new URL("../app/composables/activityFeed.ts", import.meta.url),
     "utf8",
   );
   const breakdown = readFileSync(
@@ -184,10 +195,17 @@ test("活动和仪表盘优先显示模型显示名并回退到目录或 ID", ()
   expect(activity).toContain("ProtocolBadge");
   expect(activity).not.toContain("protocolTagPalette");
 
-  expect(activityPage).toContain(
+  expect(activityFeed).toContain(
     'invokeCommand<Activity[]>("stats_activities"',
   );
-  expect(activityPage).toContain("limit: limit.value");
+  expect(activityFeed).toContain("{ limit }");
+  expect(activityPage).toContain("feed.ensureLoaded()");
+  // 首帧只画骨架，行挂载推到下一帧，避免导航高亮被行渲染阻塞。
+  expect(activityPage).toContain("rowsReady");
+  expect(activityPage).toContain("requestAnimationFrame");
+  expect(activityPage).toContain("cancelAnimationFrame");
+  expect(activityPage).toContain(':pending="tablePending"');
+  expect(activityPage).toContain(':requests="tableRows"');
   expect(dashboard).toContain(
     'invokeCommand<ModelStats[]>("stats_models", query)',
   );

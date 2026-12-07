@@ -51,6 +51,7 @@ onMounted(async () => {
 });
 
 watch(relayUrl, (url) => {
+  clearActivityFeed();
   if (!url) {
     extensionStream.stop();
     modelCatalogUrl = null;
