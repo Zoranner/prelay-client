@@ -173,7 +173,10 @@ fn api_client<'a>(
     identity: &WindowsIdentity,
     relay_url: &str,
 ) -> Result<ApiClient<'a>, ClientError> {
-    Ok(ApiClient::new(relay_url, &state.credentials)?.with_display_name(&identity.display_name))
+    Ok(
+        ApiClient::with_http_client(relay_url, &state.credentials, state.http_client.clone())?
+            .with_display_name(&identity.display_name),
+    )
 }
 
 pub async fn rotate_credential(state: &NativeState) -> Result<(), ClientError> {

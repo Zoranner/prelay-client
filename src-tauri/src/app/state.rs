@@ -22,6 +22,8 @@ pub struct NativeState {
     pub extension_sync: crate::extensions::sync_state::ExtensionSyncState,
     /// 服务地址保存或连接成功后的广播，扩展检查和客户端更新各自订阅。
     pub(crate) relay_settings_revision: RelaySettingsRevision,
+    /// 管理 API 共用的 HTTP 客户端；连接池与 TLS 会话跨命令复用。
+    pub(crate) http_client: reqwest::Client,
 }
 
 impl NativeState {
@@ -47,6 +49,7 @@ impl NativeState {
             extension_activity: Default::default(),
             extension_sync: Default::default(),
             relay_settings_revision: Default::default(),
+            http_client: reqwest::Client::new(),
         }
     }
 }

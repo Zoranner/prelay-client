@@ -3,7 +3,46 @@ use prelay_client::{
     relay::client::{ApiClient, ClientError},
 };
 
-use super::support::one_response_server;
+use super::support::{keep_alive_two_request_server, one_response_server};
+
+#[test]
+fn shared_http_client_reuses_one_connection_for_sequential_requests() {
+    let (base_url, server) = keep_alive_two_request_server();
+    let store = MemoryCredentialStore::with_record("device-secret", None);
+    let http = reqwest::Client::builder()
+        .timeout(std::time::Duration::from_secs(2))
+        .build()
+        .expect("build shared HTTP client");
+    let client = ApiClient::with_http_client(base_url, &store, http).expect("create client");
+
+    tauri::async_runtime::block_on(async {
+        let first: serde_json::Value = client
+            .get("/api/providers")
+            .await
+            .expect("first request uses the pooled connection");
+        let second: serde_json::Value = client
+            .get("/api/providers")
+            .await
+            .expect("second request reuses the pooled connection");
+        assert_eq!(first, serde_json::json!([]));
+        assert_eq!(second, serde_json::json!([]));
+    });
+
+    let requests = server.join().expect("join keep-alive relay");
+    assert_eq!(requests.len(), 2);
+    for request in requests {
+        assert!(
+            request.starts_with("GET /api/providers HTTP/1.1"),
+            "unexpected request: {request}"
+        );
+        assert!(
+            request
+                .to_ascii_lowercase()
+                .contains("authorization: bearer device-secret"),
+            "unauthorized request: {request}"
+        );
+    }
+}
 
 #[test]
 fn management_request_reads_credential_store_and_uses_bearer_authorization() {

@@ -14,11 +14,20 @@ impl<'a> ApiClient<'a> {
         base_url: impl AsRef<str>,
         credential_store: &'a dyn CredentialStore,
     ) -> Result<Self, ClientError> {
+        Self::with_http_client(base_url, credential_store, reqwest::Client::new())
+    }
+
+    /// 复用进程级 HTTP 客户端：连接池和 TLS 会话不再随每次命令重建。
+    pub fn with_http_client(
+        base_url: impl AsRef<str>,
+        credential_store: &'a dyn CredentialStore,
+        http: reqwest::Client,
+    ) -> Result<Self, ClientError> {
         let base_url = normalize_relay_url(base_url.as_ref())?;
         Ok(Self {
             base_url,
             credential_store,
-            http: reqwest::Client::new(),
+            http,
             display_name: None,
         })
     }

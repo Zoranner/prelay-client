@@ -163,6 +163,32 @@ pub(super) fn retry_registration_server() -> (String, thread::JoinHandle<Vec<Str
     (format!("http://{address}"), server)
 }
 
+/// 只接受一个连接，在它上面连续处理两个请求；用于验证客户端复用连接池。
+pub(super) fn keep_alive_two_request_server() -> (String, thread::JoinHandle<Vec<String>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").expect("bind test relay");
+    let address = listener.local_addr().expect("read test relay address");
+    let server = thread::spawn(move || {
+        let (mut stream, _) = listener.accept().expect("accept relay connection");
+        stream
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .expect("configure relay read timeout");
+        let mut requests = Vec::new();
+        for _ in 0..2 {
+            requests.push(read_http_request(&mut stream));
+            let body = "[]";
+            let response = format!(
+                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            stream
+                .write_all(response.as_bytes())
+                .expect("write relay response");
+        }
+        requests
+    });
+    (format!("http://{address}"), server)
+}
+
 fn read_http_request(stream: &mut std::net::TcpStream) -> String {
     let mut request = Vec::new();
     let mut chunk = [0u8; 1024];
