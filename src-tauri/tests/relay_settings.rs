@@ -151,7 +151,12 @@ fn successful_initial_registration_persists_the_normalized_relay_url() {
             let (mut management_stream, _) = listener.accept().expect("accept management request");
             let management_request = read_http_request(&mut management_stream);
             assert!(management_request.starts_with("GET /api/providers HTTP/1.1"));
-            assert!(management_request.contains("Authorization: Bearer "));
+            assert!(
+                management_request
+                    .to_ascii_lowercase()
+                    .contains("authorization: bearer "),
+                "management request was:\n{management_request}"
+            );
             let management_body = "[]";
             let management_response = format!(
                 "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{management_body}",
@@ -206,7 +211,9 @@ fn management_connection_failure_does_not_persist_the_relay_url() {
             let (mut management_stream, _) = listener.accept().expect("accept management request");
             let management_request = read_http_request(&mut management_stream);
             assert!(management_request.starts_with("GET /api/providers HTTP/1.1"));
-            assert!(management_request.contains("Authorization: Bearer "));
+            assert!(management_request
+                .to_ascii_lowercase()
+                .contains("authorization: bearer "));
             let management_body = r#"{"error":"unavailable"}"#;
             let management_response = format!(
                 "HTTP/1.1 503 Service Unavailable\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{management_body}",
