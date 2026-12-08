@@ -18,7 +18,7 @@ test("客户端依赖默认离线可用的组件库图标", () => {
     readFileSync(new URL("../package.json", import.meta.url), "utf8"),
   );
 
-  expect(packageJson.dependencies["@stellar/ui"]).toBe("0.4.1");
+  expect(packageJson.dependencies["@stellar/ui"]).toBe("0.4.2");
   expect(existsSync(iconPlugin)).toBe(false);
 });
 
@@ -58,6 +58,17 @@ test("Nuxt 启动扫描能够发现宿主源码中的字面量图标", async () 
   expect(icons).toContain("ph:notebook");
   expect(icons).toContain("ph:terminal-window");
   expect(icons).toContain("ph:book-open-text");
+  expect(icons).toContain("ph:package");
+  expect(icons).toContain("ph:plugs-connected");
+  expect(icons).toContain("ph:lightning");
+  expect(icons).toContain("ph:tray");
+  expect(icons).toContain("ph:buildings");
+  expect(icons).toContain("ph:door-open");
+  expect(icons).toContain("ph:chart-bar");
+  expect(icons).toContain("ph:stack");
+  expect(icons).toContain("ph:arrow-down-left");
+  expect(icons).toContain("ph:arrow-up-right");
+  expect(icons).toContain("ph:bug");
 });
 
 test("生成的离线 bundle 同时包含业务与组件库固定图标", () => {
@@ -75,5 +86,5 @@ test("客户端将图标渲染责任交给 Nuxt 图标模块", () => {
   );
 
   expect(packageJson.dependencies["@iconify-json/ph"]).toBeDefined();
-  expect(packageJson.dependencies["@stellar/ui"]).toBe("0.4.1");
+  expect(packageJson.dependencies["@stellar/ui"]).toBe("0.4.2");
 });
