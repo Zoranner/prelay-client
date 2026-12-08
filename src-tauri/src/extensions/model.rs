@@ -1,7 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-use crate::agents::AgentClient;
-
 pub use prelay_protocol::{CatalogKind, ExtensionKind};
 
 pub(crate) const SKILLS_PREFIX: &str = "skills/";
@@ -19,7 +17,7 @@ pub struct ExtensionPackage {
     #[serde(default)]
     pub install_action: ExtensionInstallAction,
     #[serde(default)]
-    pub installed_clients: Vec<AgentClient>,
+    pub installed: bool,
     #[serde(default)]
     pub policy: prelay_protocol::ExtensionPolicy,
     /// 当前对账阶段；没有进行中的动作时为 `None`。
@@ -67,7 +65,6 @@ pub struct ExtensionCatalogSnapshot {
 #[serde(rename_all = "camelCase")]
 pub struct ExtensionInstallRequest {
     pub package: ExtensionPackage,
-    pub clients: Vec<AgentClient>,
     pub overwrite: bool,
 }
 

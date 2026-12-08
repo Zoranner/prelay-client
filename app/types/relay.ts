@@ -258,7 +258,7 @@ export interface Activity {
   upstream_request_id: string | null;
 }
 
-export type AgentClient = "codexCli" | "chatgpt";
+export type AgentInstallationForm = "cli" | "desktop";
 export type AgentItemKind = "plugin" | "mcp" | "skill" | "hook";
 export type AgentItemSource = "personal" | "team" | "system";
 
@@ -286,25 +286,15 @@ export interface AgentItem {
   errorMessage: string | null;
 }
 
-export interface AgentClientItems {
-  client: AgentClient;
-  version: string | null;
-  items: AgentItem[];
-}
-
-export interface AgentItemsSnapshot {
-  clients: AgentClientItems[];
-}
-
-export interface AgentClientVersion {
-  client: AgentClient;
+export interface AgentInstallation {
+  form: AgentInstallationForm;
   version: string | null;
 }
 
-export interface AgentClientStatus {
-  client: AgentClient;
+export interface AgentStatus {
   installed: boolean;
   version: string | null;
+  installations: AgentInstallation[];
 }
 
 export type ExtensionArtifactKind = "rule" | "mcp" | "skill" | "hook";
@@ -327,7 +317,7 @@ export interface ExtensionPackage {
   catalogKind: ExtensionCatalogKind;
   artifacts: ExtensionArtifactSummary[];
   installAction: ExtensionInstallAction;
-  installedClients: AgentClient[];
+  installed: boolean;
   policy: ExtensionPolicy;
   syncPhase?: ExtensionSyncPhase | null;
 }
@@ -422,9 +412,3 @@ export type CodexSettings = Partial<{
   }>;
   rules: string;
 }>;
-
-export type ChatGptSettings = CodexSettings;
-
-export type AgentSettings =
-  | { client: "codexCli"; settings: CodexSettings }
-  | { client: "chatgpt"; settings: ChatGptSettings };

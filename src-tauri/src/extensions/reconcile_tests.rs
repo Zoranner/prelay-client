@@ -10,8 +10,6 @@ use std::time::Duration;
 use prelay_protocol::ExtensionPolicy;
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::{
     host_state::{
         normalize_path, write_plugin, ExtensionHost, PluginArtifact, PluginRecord, PluginState,
@@ -55,14 +53,7 @@ fn downloads_at_most_the_configured_number_at_once() {
 fn repairs_a_record_without_file_hashes() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
-    install_prepared_bundle(
-        home,
-        &skill_bundle("legacy", "v1.0.0", "legacy"),
-        &clients,
-        false,
-    )
-    .unwrap();
+    install_prepared_bundle(home, &skill_bundle("legacy", "v1.0.0", "legacy"), false).unwrap();
     // 旧记录只保留目录和名字，没有文件摘要；目录仍在，健康检查会误判为受管。
     let record = PluginRecord {
         schema_version: PLUGIN_SCHEMA_VERSION,
@@ -79,7 +70,7 @@ fn repairs_a_record_without_file_hashes() {
     write_plugin(home, ExtensionHost::Codex, &record).unwrap();
     let packages = vec![skill_package("legacy", "v1.0.0", ExtensionPolicy::Normal)];
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
 
     assert_eq!(planned.auto_install.len(), 1, "缺少文件摘要应补齐一次");
 }
@@ -88,21 +79,8 @@ fn repairs_a_record_without_file_hashes() {
 fn orders_required_repair_and_update_installs() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
-    install_prepared_bundle(
-        home,
-        &skill_bundle("outdated", "v0.9.0", "outdated"),
-        &clients,
-        false,
-    )
-    .unwrap();
-    install_prepared_bundle(
-        home,
-        &skill_bundle("broken", "v1.0.0", "broken"),
-        &clients,
-        false,
-    )
-    .unwrap();
+    install_prepared_bundle(home, &skill_bundle("outdated", "v0.9.0", "outdated"), false).unwrap();
+    install_prepared_bundle(home, &skill_bundle("broken", "v1.0.0", "broken"), false).unwrap();
     std::fs::write(
         home.join(".agents")
             .join("skills")
@@ -117,7 +95,7 @@ fn orders_required_repair_and_update_installs() {
         skill_package("missing", "v1.0.0", ExtensionPolicy::Required),
     ];
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     let names = planned
         .auto_install
         .iter()
@@ -131,20 +109,13 @@ fn orders_required_repair_and_update_installs() {
 fn reports_applying_then_failed_when_the_bundle_is_missing() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     let phases = std::sync::Mutex::new(Vec::new());
 
-    let outcome = execute_with_progress(
-        home,
-        &planned,
-        &clients,
-        &BTreeMap::new(),
-        &|name, phase| {
-            phases.lock().unwrap().push((name.to_string(), phase));
-        },
-    );
+    let outcome = execute_with_progress(home, &planned, &BTreeMap::new(), &|name, phase| {
+        phases.lock().unwrap().push((name.to_string(), phase));
+    });
 
     assert_eq!(
         phases.into_inner().unwrap(),

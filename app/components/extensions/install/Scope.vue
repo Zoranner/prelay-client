@@ -2,7 +2,7 @@
 defineOptions({ name: "ExtensionInstallationScope" });
 
 import type { ExtensionCatalogPackage } from "~/types/relay";
-import AgentClientAvatarGroup from "~/components/agents/client/AvatarGroup.vue";
+import { agentDefinition } from "~/utils/agent/client";
 
 defineProps<{
   package: ExtensionCatalogPackage;
@@ -10,10 +10,7 @@ defineProps<{
 </script>
 
 <template>
-  <AgentClientAvatarGroup
-    v-if="package.installedClients.length"
-    :clients="package.installedClients"
-  />
+  <span v-if="package.installed">{{ agentDefinition.label }}</span>
   <span v-else class="extension-installation-empty">-</span>
 </template>
 

@@ -3,8 +3,6 @@ use std::collections::BTreeMap;
 use prelay_protocol::ExtensionPolicy;
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::{
     host_state::{write_plugin, ExtensionHost, HostState, PluginState},
     policy::{execute, plan},
@@ -27,17 +25,11 @@ fn finishes_removing_a_normal_package_instead_of_reinstalling() {
         skill_bundle("normal", "v1.0.0", "shared"),
     )]);
 
-    let planned = plan(
-        home,
-        ExtensionHost::Codex,
-        &packages,
-        &[AgentClient::CodexCli],
-    )
-    .unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_uninstall, vec!["normal".to_string()]);
     assert!(planned.auto_install.is_empty());
 
-    let outcome = execute(home, &planned, &[AgentClient::CodexCli], &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.uninstalled, vec!["normal".to_string()]);
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()
@@ -56,10 +48,10 @@ fn finishes_removing_a_record_that_left_the_catalog() {
     )
     .unwrap();
 
-    let planned = plan(home, ExtensionHost::Codex, &[], &[AgentClient::CodexCli]).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &[], true).unwrap();
     assert_eq!(planned.auto_uninstall, vec!["orphan".to_string()]);
 
-    let outcome = execute(home, &planned, &[AgentClient::CodexCli], &BTreeMap::new());
+    let outcome = execute(home, &planned, &BTreeMap::new());
     assert_eq!(outcome.uninstalled, vec!["orphan".to_string()]);
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()

@@ -8,20 +8,34 @@ use toml_edit::{value, Array, DocumentMut, Item, Table, Value};
 
 use super::{AgentIntegration, AgentItem, AgentItemKind};
 use crate::agents::items::{remove_codex_config_item, write_text};
-use crate::agents::{command_client_version, command_path, remove_skill_directory, scan_codex};
+use crate::agents::{
+    chatgpt_desktop_version, command_client_version, command_path, remove_skill_directory,
+    scan_codex, AgentInstallation, AgentInstallationForm,
+};
 
-pub static CODEX_CLI: CodexCliIntegration = CodexCliIntegration;
-pub struct CodexCliIntegration;
+pub static CODEX: CodexIntegration = CodexIntegration;
+pub struct CodexIntegration;
 
-impl AgentIntegration for CodexCliIntegration {
-    fn is_installed(&self) -> bool {
-        command_path("codex").is_some()
+impl AgentIntegration for CodexIntegration {
+    /// CLI 优先；桌面端只作为同一宿主配置的另一种安装形态。
+    fn installations(&self) -> Vec<AgentInstallation> {
+        let mut installations = Vec::new();
+        if let Some(path) = command_path("codex") {
+            installations.push(AgentInstallation {
+                form: AgentInstallationForm::Cli,
+                version: command_client_version(&path),
+            });
+        }
+        if let Some(version) = chatgpt_desktop_version() {
+            installations.push(AgentInstallation {
+                form: AgentInstallationForm::Desktop,
+                version: Some(version),
+            });
+        }
+        installations
     }
     fn scan(&self, home: &Path) -> Vec<AgentItem> {
         scan_codex(home)
-    }
-    fn version(&self) -> Option<String> {
-        command_path("codex").and_then(|path| command_client_version(&path))
     }
 
     fn rule_target(&self, home: &Path) -> Option<PathBuf> {

@@ -12,10 +12,8 @@ use super::{
     rules,
 };
 use crate::{
-    agents::{agent_rule_targets_with_clients, AgentClient},
-    identity::registration::authenticated_api,
-    relay::client::ClientError,
-    NativeState,
+    agents::agent_rule_target, identity::registration::authenticated_api,
+    relay::client::ClientError, NativeState,
 };
 
 pub async fn list_extensions(
@@ -28,16 +26,19 @@ pub async fn list_extensions(
         load_summaries(&client, catalog_kind).await?
     };
     let mut packages = packages_from_summaries(summaries, catalog_kind);
-    let clients = crate::agents::installed_agent_clients();
-    let host = ExtensionHost::from_clients(&clients).unwrap_or(ExtensionHost::Codex);
-    let host_state = HostState::load(home, host)?;
+    let host_state = HostState::load(home, ExtensionHost::Codex)?;
     for package in &mut packages {
-        let (action, installed) = match package.catalog_kind {
-            CatalogKind::Rule => rule_status(home, &host_state, &clients, package)?,
-            CatalogKind::Plugin => plugin_status(&host_state, &clients, package),
+        let action = match package.catalog_kind {
+            CatalogKind::Rule => rule_status(home, &host_state, package)?,
+            CatalogKind::Plugin => plugin_status(&host_state, package),
         };
         package.install_action = action;
-        package.installed_clients = installed;
+        package.installed = matches!(
+            action,
+            ExtensionInstallAction::Installed
+                | ExtensionInstallAction::Update
+                | ExtensionInstallAction::Partial
+        );
         package.sync_phase = state.extension_sync.phase(&package.name);
     }
     Ok(ExtensionCatalogSnapshot { packages })
@@ -58,7 +59,7 @@ pub(crate) fn packages_from_summaries(
             catalog_kind: summary.catalog_kind.unwrap_or(catalog_kind),
             artifacts: summary.artifacts,
             install_action: ExtensionInstallAction::Install,
-            installed_clients: Vec::new(),
+            installed: false,
             policy: summary.policy,
             sync_phase: None,
         })
@@ -147,7 +148,7 @@ pub async fn update_all_rules(
                 .await?
         };
         validate_package_bundle(&package, &bundle)?;
-        let outcome = install_prepared_bundle(home, &bundle, &package.installed_clients, true)?;
+        let outcome = install_prepared_bundle(home, &bundle, true)?;
         if let Some(warning) = outcome.trust_warning {
             warnings.push(warning);
         }
@@ -160,67 +161,41 @@ pub async fn update_all_rules(
 }
 
 /// 插件只分未安装和已安装；损坏与版本落后由对账修复，不在列表里另立状态。
-fn plugin_status(
-    state: &HostState,
-    clients: &[AgentClient],
-    package: &ExtensionPackage,
-) -> (ExtensionInstallAction, Vec<AgentClient>) {
+fn plugin_status(state: &HostState, package: &ExtensionPackage) -> ExtensionInstallAction {
     let Some(record) = state.plugin(&package.name) else {
-        return (ExtensionInstallAction::Install, Vec::new());
+        return ExtensionInstallAction::Install;
     };
     if record.state != PluginState::Installed {
-        return (ExtensionInstallAction::Install, Vec::new());
+        return ExtensionInstallAction::Install;
     }
-    (ExtensionInstallAction::Installed, clients.to_vec())
+    ExtensionInstallAction::Installed
 }
 
 fn rule_status(
     home: &Path,
     state: &HostState,
-    clients: &[AgentClient],
     package: &ExtensionPackage,
-) -> Result<(ExtensionInstallAction, Vec<AgentClient>), ClientError> {
-    let targets = agent_rule_targets_with_clients(clients, home);
-    let mut installed = Vec::new();
-    let mut affected = Vec::new();
-    let mut switchable = false;
-    let mut action = ExtensionInstallAction::Install;
-    for (client, target) in targets {
-        let Some(entry) = state.rule_entry(&target) else {
-            continue;
-        };
-        // 目标已由另一个规则包占用：安装本包即接管该目标。
-        if entry.package != package.name {
-            switchable = true;
-            continue;
-        }
-        affected.push(client);
-        if entry.state != PluginState::Installed {
-            action = ExtensionInstallAction::Partial;
-            continue;
-        }
-        if rules::health(&target, entry) != ArtifactHealth::Managed {
-            action = ExtensionInstallAction::Partial;
-            continue;
-        }
-        if entry.version != package.version || entry.commit_sha != package.commit_sha {
-            action = ExtensionInstallAction::Update;
-            installed.push(client);
-            continue;
-        }
-        installed.push(client);
+) -> Result<ExtensionInstallAction, ClientError> {
+    let Some(target) = agent_rule_target(home) else {
+        return Ok(ExtensionInstallAction::Install);
+    };
+    let Some(entry) = state.rule_entry(&target) else {
+        return Ok(ExtensionInstallAction::Install);
+    };
+    // 目标已由另一个规则包占用：安装本包即接管该目标。
+    if entry.package != package.name {
+        return Ok(ExtensionInstallAction::Switch);
     }
-    if action == ExtensionInstallAction::Partial {
-        return Ok((action, affected));
+    if entry.state != PluginState::Installed {
+        return Ok(ExtensionInstallAction::Partial);
     }
-    if action == ExtensionInstallAction::Install {
-        if !installed.is_empty() {
-            action = ExtensionInstallAction::Installed;
-        } else if switchable {
-            action = ExtensionInstallAction::Switch;
-        }
+    if rules::health(&target, entry) != ArtifactHealth::Managed {
+        return Ok(ExtensionInstallAction::Partial);
     }
-    Ok((action, installed))
+    if entry.version != package.version || entry.commit_sha != package.commit_sha {
+        return Ok(ExtensionInstallAction::Update);
+    }
+    Ok(ExtensionInstallAction::Installed)
 }
 
 #[cfg(test)]
@@ -231,15 +206,12 @@ mod tests {
     use tempfile::tempdir;
 
     use super::*;
-    use crate::{
-        agents::AgentClient,
-        extensions::{
-            host_state::{
-                hash_bytes, normalize_path, write_plugin, write_rules, PluginArtifact,
-                PluginRecord, PluginState, RuleEntry, RuleState, PLUGIN_SCHEMA_VERSION,
-            },
-            model::{ExtensionInstallAction, ExtensionPackage},
+    use crate::extensions::{
+        host_state::{
+            hash_bytes, normalize_path, write_plugin, write_rules, PluginArtifact, PluginRecord,
+            PluginState, RuleEntry, RuleState, PLUGIN_SCHEMA_VERSION,
         },
+        model::{ExtensionInstallAction, ExtensionPackage},
     };
 
     fn rule_package(name: &str) -> ExtensionPackage {
@@ -251,7 +223,7 @@ mod tests {
             catalog_kind: CatalogKind::Rule,
             artifacts: Vec::new(),
             install_action: ExtensionInstallAction::Install,
-            installed_clients: Vec::new(),
+            installed: false,
             policy: ExtensionPolicy::Normal,
             sync_phase: None,
         }
@@ -314,12 +286,9 @@ mod tests {
         let mut package = rule_package("kept");
         package.catalog_kind = CatalogKind::Plugin;
         package.version = "v1.0.0".to_string();
-        let clients = [AgentClient::CodexCli];
-
-        let (action, installed) = plugin_status(&state, &clients, &package);
+        let action = plugin_status(&state, &package);
 
         assert_eq!(action, ExtensionInstallAction::Installed);
-        assert_eq!(installed, clients.to_vec());
     }
 
     #[test]
@@ -342,17 +311,11 @@ mod tests {
         );
         write_rules(home, ExtensionHost::Codex, &rules).unwrap();
         let state = HostState::load(home, ExtensionHost::Codex).unwrap();
-        let clients = [AgentClient::CodexCli];
-
-        let (action, installed) =
-            rule_status(home, &state, &clients, &rule_package("beta")).unwrap();
+        let action = rule_status(home, &state, &rule_package("beta")).unwrap();
         assert_eq!(action, ExtensionInstallAction::Switch);
-        assert!(installed.is_empty());
 
-        let (action, installed) =
-            rule_status(home, &state, &clients, &rule_package("alpha")).unwrap();
+        let action = rule_status(home, &state, &rule_package("alpha")).unwrap();
         assert_eq!(action, ExtensionInstallAction::Installed);
-        assert_eq!(installed, clients.to_vec());
     }
 
     #[test]
@@ -375,17 +338,13 @@ mod tests {
         );
         write_rules(home, ExtensionHost::Codex, &rules).unwrap();
         let state = HostState::load(home, ExtensionHost::Codex).unwrap();
-        let clients = [AgentClient::CodexCli];
-
-        let (action, installed) =
-            rule_status(home, &state, &clients, &rule_package("alpha")).unwrap();
+        let action = rule_status(home, &state, &rule_package("alpha")).unwrap();
 
         assert_eq!(action, ExtensionInstallAction::Update);
-        assert_eq!(installed, clients.to_vec());
     }
 
     #[test]
-    fn a_modified_rule_reports_its_installed_client() {
+    fn a_modified_rule_reports_partial() {
         let directory = tempdir().unwrap();
         let home = directory.path();
         let target = home.join(".codex").join("AGENTS.md");
@@ -404,11 +363,7 @@ mod tests {
         );
         write_rules(home, ExtensionHost::Codex, &rules).unwrap();
         let state = HostState::load(home, ExtensionHost::Codex).unwrap();
-        let clients = [AgentClient::CodexCli];
-
-        let (action, installed) =
-            rule_status(home, &state, &clients, &rule_package("alpha")).unwrap();
+        let action = rule_status(home, &state, &rule_package("alpha")).unwrap();
         assert_eq!(action, ExtensionInstallAction::Partial);
-        assert_eq!(installed, clients.to_vec());
     }
 }

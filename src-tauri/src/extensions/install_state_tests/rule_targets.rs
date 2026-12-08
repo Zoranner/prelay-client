@@ -3,8 +3,6 @@ use std::fs;
 use prelay_protocol::{ExtensionArtifact, ExtensionKind};
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::super::{
     host_state::{ExtensionHost, HostState, PluginState},
     install::install_prepared_bundle,
@@ -26,11 +24,11 @@ fn refuses_to_replace_an_unmanaged_rule_without_overwrite() {
         }],
     );
 
-    let error = install_prepared_bundle(home, &rule, &[AgentClient::CodexCli], false).unwrap_err();
+    let error = install_prepared_bundle(home, &rule, false).unwrap_err();
     assert_eq!(error.code(), "extension_target_exists");
     assert_eq!(fs::read_to_string(&target).unwrap(), "# Personal\n");
 
-    install_prepared_bundle(home, &rule, &[AgentClient::CodexCli], true).unwrap();
+    install_prepared_bundle(home, &rule, true).unwrap();
     assert_eq!(fs::read_to_string(&target).unwrap(), "# Managed\n");
     assert_eq!(
         fs::read_to_string(
@@ -64,14 +62,13 @@ fn takes_over_another_rule_package() {
             files: vec![file("AGENTS.md", "# Second\n")],
         }],
     );
-    install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &first, false).unwrap();
 
-    let error =
-        install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap_err();
+    let error = install_prepared_bundle(home, &second, false).unwrap_err();
     assert_eq!(error.code(), "extension_target_exists");
     assert_eq!(fs::read_to_string(&target).unwrap(), "# First\n");
 
-    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], true).unwrap();
+    install_prepared_bundle(home, &second, true).unwrap();
     assert_eq!(fs::read_to_string(&target).unwrap(), "# Second\n");
     assert_eq!(
         fs::read_to_string(
@@ -103,7 +100,7 @@ fn updates_a_modified_rule_without_confirmation() {
             files: vec![file("AGENTS.md", "# First\n")],
         }],
     );
-    install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &first, false).unwrap();
     fs::write(&target, "# Edited locally\n").unwrap();
 
     let second = bundle_with_version(
@@ -114,6 +111,6 @@ fn updates_a_modified_rule_without_confirmation() {
             files: vec![file("AGENTS.md", "# Second\n")],
         }],
     );
-    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &second, false).unwrap();
     assert_eq!(fs::read_to_string(&target).unwrap(), "# Second\n");
 }

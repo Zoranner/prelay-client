@@ -1,5 +1,4 @@
 use std::{
-    collections::BTreeSet,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -12,75 +11,28 @@ use crate::extensions::{
     hooks::{remove_hook_handler, unmanaged_hook_items},
     host_state::{ExtensionHost, HostState, PluginState, StateError},
     mcp::managed_mcp_servers,
-    uninstall::uninstall_plugin_for_client,
+    uninstall::uninstall_plugin_for_agent,
 };
 
 use super::{
-    discovery::agent_client_is_installed,
     integrations::integration,
-    model::{
-        AgentClient, AgentClientItems, AgentItem, AgentItemKind, AgentItemSource,
-        AgentItemsSnapshot, REGISTERED_AGENT_CLIENTS,
-    },
+    model::{AgentItem, AgentItemKind, AgentItemSource},
 };
 
 mod details;
 mod skill_scan;
 use details::{plugin_artifact_groups, read_toml, toml_items};
 
-pub fn scan_user_items(home: &Path) -> AgentItemsSnapshot {
-    scan_user_items_with_installation(home, agent_client_is_installed)
+pub fn scan_agent_items(home: &Path) -> Vec<AgentItem> {
+    scan_items(home)
 }
 
-pub fn scan_agent_items(home: &Path, client: AgentClient) -> AgentClientItems {
-    AgentClientItems {
-        client,
-        version: None,
-        items: scan_client_items(home, client),
-    }
+pub fn agent_rule_target(home: &Path) -> Option<PathBuf> {
+    integration().rule_target(home)
 }
 
-pub fn agent_rule_targets(clients: &[AgentClient], home: &Path) -> Vec<PathBuf> {
-    agent_rule_targets_with_clients(clients, home)
-        .into_iter()
-        .map(|(_, target)| target)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
-}
-
-pub fn agent_rule_targets_with_clients(
-    clients: &[AgentClient],
-    home: &Path,
-) -> Vec<(AgentClient, PathBuf)> {
-    clients
-        .iter()
-        .filter_map(|client| {
-            integration(*client)
-                .rule_target(home)
-                .map(|target| (*client, target))
-        })
-        .collect()
-}
-
-pub fn agent_skill_target_roots(clients: &[AgentClient], home: &Path) -> Vec<PathBuf> {
-    agent_skill_targets(clients, home)
-        .into_iter()
-        .map(|(_, root)| root)
-        .collect::<BTreeSet<_>>()
-        .into_iter()
-        .collect()
-}
-
-pub fn agent_skill_targets(clients: &[AgentClient], home: &Path) -> Vec<(AgentClient, PathBuf)> {
-    clients
-        .iter()
-        .filter_map(|client| {
-            integration(*client)
-                .skill_target_root(home)
-                .map(|root| (*client, root))
-        })
-        .collect()
+pub fn agent_skill_target_root(home: &Path) -> Option<PathBuf> {
+    integration().skill_target_root(home)
 }
 
 pub(crate) fn user_skill_roots(home: &Path) -> [PathBuf; 2] {
@@ -90,25 +42,8 @@ pub(crate) fn user_skill_roots(home: &Path) -> [PathBuf; 2] {
     ]
 }
 
-pub(crate) fn scan_user_items_with_installation(
-    home: &Path,
-    is_installed: impl Fn(AgentClient) -> bool,
-) -> AgentItemsSnapshot {
-    let mut snapshot = AgentItemsSnapshot::default();
-    for client in REGISTERED_AGENT_CLIENTS {
-        if is_installed(client) {
-            snapshot.clients.push(AgentClientItems {
-                client,
-                version: None,
-                items: scan_client_items(home, client),
-            });
-        }
-    }
-    snapshot
-}
-
-fn scan_client_items(home: &Path, client: AgentClient) -> Vec<AgentItem> {
-    let state = match HostState::load(home, ExtensionHost::from_client(client)) {
+fn scan_items(home: &Path) -> Vec<AgentItem> {
+    let state = match HostState::load(home, ExtensionHost::Codex) {
         Ok(state) => state,
         Err(error) => {
             return vec![error_item(
@@ -119,7 +54,7 @@ fn scan_client_items(home: &Path, client: AgentClient) -> Vec<AgentItem> {
         }
     };
     let managed = state.plugin_names();
-    let mut items = integration(client)
+    let mut items = integration()
         .scan(home)
         .into_iter()
         .filter(|item| {
@@ -135,45 +70,20 @@ fn scan_client_items(home: &Path, client: AgentClient) -> Vec<AgentItem> {
 
 pub fn uninstall_user_item(
     home: &Path,
-    client: AgentClient,
     kind: AgentItemKind,
     name: &str,
     source_path: &str,
     hook_hash: Option<&str>,
 ) -> Result<(), String> {
-    uninstall_user_item_with_installation(
-        home,
-        client,
-        kind,
-        name,
-        source_path,
-        hook_hash,
-        agent_client_is_installed,
-    )
-}
-
-pub(crate) fn uninstall_user_item_with_installation(
-    home: &Path,
-    client: AgentClient,
-    kind: AgentItemKind,
-    name: &str,
-    source_path: &str,
-    hook_hash: Option<&str>,
-    is_installed: impl Fn(AgentClient) -> bool,
-) -> Result<(), String> {
-    let item = scan_user_items_with_installation(home, is_installed)
-        .clients
+    let item = scan_agent_items(home)
         .into_iter()
-        .find(|items| items.client == client)
-        .and_then(|items| {
-            items.items.into_iter().find(|item| {
-                item.kind == kind
-                    && item.name == name
-                    && item.source_path == source_path
-                    && (kind != AgentItemKind::Hook
-                        || hook_hash.is_none()
-                        || item.hook_hash.as_deref() == hook_hash)
-            })
+        .find(|item| {
+            item.kind == kind
+                && item.name == name
+                && item.source_path == source_path
+                && (kind != AgentItemKind::Hook
+                    || hook_hash.is_none()
+                    || item.hook_hash.as_deref() == hook_hash)
         })
         .ok_or_else(|| "未找到要卸载的本地条目。".to_string())?;
 
@@ -181,14 +91,14 @@ pub(crate) fn uninstall_user_item_with_installation(
         return Err("内置技能不可卸载。".to_string());
     }
     if let Some(package) = item.package.as_deref() {
-        return uninstall_plugin_for_client(home, client, package).map_err(|error| error.message);
+        return uninstall_plugin_for_agent(home, package).map_err(|error| error.message);
     }
     if kind == AgentItemKind::Hook {
         if let Some(hash) = item.hook_hash.as_deref() {
             return remove_hook_handler(home, hash).map_err(|error| error.message);
         }
     }
-    integration(client).uninstall(home, kind, name, &item.source_path)
+    integration().uninstall(home, kind, name, &item.source_path)
 }
 
 pub(crate) fn scan_codex(home: &Path) -> Vec<AgentItem> {

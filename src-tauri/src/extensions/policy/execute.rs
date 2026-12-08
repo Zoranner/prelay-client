@@ -8,44 +8,32 @@ use super::{
     outcome::{failure, PolicyFailure, PolicyOutcome},
     PolicyPlan,
 };
-use crate::{
-    agents::AgentClient,
-    extensions::{
-        host_state::ExtensionHost,
-        install::{install_prepared_bundle, validate_package_bundle},
-        model::{ExtensionPackage, SyncPhase},
-        uninstall::uninstall_plugin,
-    },
+use crate::extensions::{
+    host_state::ExtensionHost,
+    install::{install_prepared_bundle, validate_package_bundle},
+    model::{ExtensionPackage, SyncPhase},
+    uninstall::uninstall_plugin,
 };
 
 #[cfg(test)]
 pub(crate) fn execute(
     home: &Path,
     plan: &PolicyPlan,
-    clients: &[AgentClient],
     bundles: &BTreeMap<String, ExtensionInstallBundle>,
 ) -> PolicyOutcome {
-    execute_with_progress(home, plan, clients, bundles, &|_, _| {})
+    execute_with_progress(home, plan, bundles, &|_, _| {})
 }
 
 #[cfg(test)]
 pub(crate) fn execute_with_progress(
     home: &Path,
     plan: &PolicyPlan,
-    clients: &[AgentClient],
     bundles: &BTreeMap<String, ExtensionInstallBundle>,
     progress: &(dyn Fn(&str, SyncPhase) + Send + Sync),
 ) -> PolicyOutcome {
-    let host = ExtensionHost::from_clients(clients).unwrap_or(ExtensionHost::Codex);
+    let host = ExtensionHost::Codex;
     let mut outcome = uninstall_phase(home, host, plan, progress);
-    install_phase(
-        home,
-        &plan.auto_install,
-        clients,
-        bundles,
-        &mut outcome,
-        progress,
-    );
+    install_phase(home, &plan.auto_install, bundles, &mut outcome, progress);
     outcome
 }
 
@@ -79,14 +67,13 @@ pub(super) fn uninstall_phase(
 pub(super) fn install_phase<'a>(
     home: &Path,
     packages: impl IntoIterator<Item = &'a ExtensionPackage>,
-    clients: &[AgentClient],
     bundles: &BTreeMap<String, ExtensionInstallBundle>,
     outcome: &mut PolicyOutcome,
     progress: &(dyn Fn(&str, SyncPhase) + Send + Sync),
 ) {
     for package in packages {
         let bundle = bundles.get(&package.name);
-        install_package(home, package, bundle, clients, outcome, progress);
+        install_package(home, package, bundle, outcome, progress);
     }
 }
 
@@ -94,7 +81,6 @@ pub(super) fn install_package(
     home: &Path,
     package: &ExtensionPackage,
     bundle: Option<&ExtensionInstallBundle>,
-    clients: &[AgentClient],
     outcome: &mut PolicyOutcome,
     progress: &(dyn Fn(&str, SyncPhase) + Send + Sync),
 ) {
@@ -113,7 +99,7 @@ pub(super) fn install_package(
         progress(&package.name, SyncPhase::Failed);
         return;
     }
-    match install_prepared_bundle(home, bundle, clients, true) {
+    match install_prepared_bundle(home, bundle, true) {
         Ok(prepared) => {
             outcome.installed.push(package.name.clone());
             outcome.review.extend(prepared.review);

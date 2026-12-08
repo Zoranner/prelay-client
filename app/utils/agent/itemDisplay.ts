@@ -49,19 +49,21 @@ export function agentUninstallDisabled(item: AgentItem, pending: boolean) {
 }
 
 export function agentUninstallLabel(item: AgentItem) {
-  if (item.source === "system") return "内置技能不可卸载";
-  if (hasUnresolvedError(item)) return "状态错误不可卸载";
+  if (item.source === "system") return "内置 Skill 不可卸载";
+  if (hasUnresolvedError(item)) return "安装状态异常，暂不可卸载";
   return item.kind === "hook" ? "移除 Hook" : "卸载";
 }
 
 export function agentUninstallTitle(item: AgentItem) {
-  return item.kind === "hook" ? "移除 Hook" : `卸载 ${item.name}`;
+  return item.kind === "hook"
+    ? "移除 Hook"
+    : `卸载${agentItemKindLabel(item.kind)}`;
 }
 
 export function agentUninstallMessage(item: AgentItem) {
-  if (item.kind !== "hook") return `卸载“${item.name}”？`;
+  if (item.kind !== "hook") return `“${item.name}”将从本机移除。`;
   const matcher = hookMatcher(item);
   return matcher
-    ? `移除 ${item.name} 的匹配条件“${matcher}”？`
-    : `移除 ${item.name} 的 Hook？`;
+    ? `“${item.name}”的匹配条件“${matcher}”将被移除。`
+    : `“${item.name}”将从 Hook 配置中移除。`;
 }

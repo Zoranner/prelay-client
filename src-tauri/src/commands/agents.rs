@@ -2,10 +2,9 @@ use std::path::{Path, PathBuf};
 
 use crate::{
     agents::links::AgentEndpointLinks,
-    agents::settings::{read_user_settings, save_user_settings, AgentConnection, AgentSettings},
+    agents::settings::{read_user_settings, save_user_settings, CodexConnection, CodexSettings},
     agents::{
-        agent_client_statuses, scan_agent_items, uninstall_user_item, AgentClient,
-        AgentClientItems, AgentClientStatus, AgentItemKind,
+        agent_status, scan_agent_items, uninstall_user_item, AgentItem, AgentItemKind, AgentStatus,
     },
     relay::client::ClientError,
     NativeState,
@@ -13,21 +12,20 @@ use crate::{
 use tauri::State;
 
 #[tauri::command]
-pub fn agents_status() -> Vec<AgentClientStatus> {
-    agent_client_statuses()
+pub fn agents_status() -> AgentStatus {
+    agent_status()
 }
 
 #[tauri::command]
-pub fn agent_items_get(client: AgentClient) -> Result<AgentClientItems, ClientError> {
+pub fn agent_items_get() -> Result<Vec<AgentItem>, ClientError> {
     let home = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .ok_or_else(|| ClientError::new("local_agents_error", "USERPROFILE is unavailable"))?;
-    Ok(agent_items_from_home(&home, client))
+    Ok(agent_items_from_home(&home))
 }
 
 #[tauri::command]
 pub fn agents_remove(
-    client: AgentClient,
     kind: AgentItemKind,
     name: String,
     source_path: String,
@@ -36,30 +34,23 @@ pub fn agents_remove(
     let home = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .ok_or_else(|| ClientError::new("local_agents_error", "USERPROFILE is unavailable"))?;
-    uninstall_user_item(
-        &home,
-        client,
-        kind,
-        &name,
-        &source_path,
-        hook_hash.as_deref(),
-    )
-    .map_err(|error| ClientError::new("local_agents_error", error))
+    uninstall_user_item(&home, kind, &name, &source_path, hook_hash.as_deref())
+        .map_err(|error| ClientError::new("local_agents_error", error))
 }
 
 #[tauri::command]
-pub fn agent_settings_get(client: AgentClient) -> Result<AgentSettings, ClientError> {
+pub fn agent_settings_get() -> Result<CodexSettings, ClientError> {
     let home = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .ok_or_else(|| ClientError::new("local_agents_error", "USERPROFILE is unavailable"))?;
-    Ok(agent_settings_from_home(&home, client))
+    Ok(agent_settings_from_home(&home))
 }
 
 #[tauri::command]
 pub fn agent_settings_save(
     state: State<'_, NativeState>,
-    settings: AgentSettings,
-    connection: Option<AgentConnection>,
+    settings: CodexSettings,
+    connection: Option<CodexConnection>,
 ) -> Result<bool, ClientError> {
     let home = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
@@ -76,7 +67,7 @@ pub fn agent_settings_save(
 /// 记录（或解除）智能体当前引用的接入点，供接入点改动后自动对账使用。
 fn record_endpoint_link(
     state: &NativeState,
-    connection: Option<&AgentConnection>,
+    connection: Option<&CodexConnection>,
 ) -> Result<(), String> {
     match connection {
         Some(connection) => state.agent_endpoint_links.record(connection.endpoint_id()),
@@ -89,20 +80,19 @@ pub fn agent_endpoint_links_get(state: State<'_, NativeState>) -> AgentEndpointL
     state.agent_endpoint_links.load()
 }
 
-fn agent_items_from_home(home: &Path, client: AgentClient) -> AgentClientItems {
-    scan_agent_items(home, client)
+fn agent_items_from_home(home: &Path) -> Vec<AgentItem> {
+    scan_agent_items(home)
 }
 
-fn agent_settings_from_home(home: &Path, client: AgentClient) -> AgentSettings {
-    read_user_settings(home, client)
+fn agent_settings_from_home(home: &Path) -> CodexSettings {
+    read_user_settings(home)
 }
 
 #[cfg(test)]
 mod tests {
     use tempfile::tempdir;
 
-    use crate::agents::settings::{AgentConnection, CodexConnection};
-    use crate::agents::AgentClient;
+    use crate::agents::settings::CodexConnection;
     use crate::NativeState;
 
     use super::{agent_items_from_home, record_endpoint_link};
@@ -111,22 +101,22 @@ mod tests {
     fn scans_agents_without_relay_state_or_credentials() {
         let directory = tempdir().unwrap();
 
-        let snapshot = agent_items_from_home(directory.path(), AgentClient::ChatGpt);
+        let items = agent_items_from_home(directory.path());
 
-        assert!(snapshot.items.is_empty());
+        assert!(items.is_empty());
     }
 
     #[test]
     fn records_the_endpoint_each_host_was_configured_with() {
         let directory = tempdir().unwrap();
         let state = NativeState::for_app_data_dir(directory.path().to_path_buf());
-        let connection = AgentConnection::CodexCli(CodexConnection::Prelay {
+        let connection = CodexConnection::Prelay {
             endpoint_id: "endpoint-codex".to_string(),
             endpoint_name: "Endpoint 1".to_string(),
             relay_url: "https://relay.example.test".to_string(),
             endpoint_token: "endpoint-token".to_string(),
             models: Vec::new(),
-        });
+        };
 
         record_endpoint_link(&state, Some(&connection)).unwrap();
 

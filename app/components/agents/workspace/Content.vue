@@ -1,9 +1,14 @@
 <script setup lang="ts">
 defineOptions({ name: "AgentWorkspaceContent" });
 
-import { Button, Icon, Loading, RadioGroup } from "@stellar/ui";
-import type { AgentItem } from "~/types/relay";
-import type { AgentSection, AgentSectionOption } from "~/utils/agent/client";
+import { Icon, Loading, RadioGroup } from "@stellar/ui";
+import type { AgentItem, AgentStatus } from "~/types/relay";
+import {
+  agentDefinition,
+  type AgentSection,
+  type AgentSectionOption,
+} from "~/utils/agent/client";
+import AgentIcon from "~/components/agents/AgentIcon.vue";
 import AgentHookList from "~/components/agents/workspace/items/HookList.vue";
 import AgentMcpList from "~/components/agents/workspace/items/McpList.vue";
 import AgentPluginList from "~/components/agents/workspace/items/PluginList.vue";
@@ -16,24 +21,26 @@ const activeSection = defineModel<AgentSection>("activeSection", {
 });
 const props = defineProps<{
   rules: string;
-  clientContentLoading: boolean;
-  clientInstalled: boolean;
-  clientStatusesLoaded: boolean;
+  contentLoading: boolean;
+  agentInstalled: boolean;
+  statusLoaded: boolean;
+  status: AgentStatus | null;
   itemPending: boolean;
   sectionItems: AgentItem[];
   sectionOptions: AgentSectionOption[];
 }>();
 const emit = defineEmits<{
-  openSettings: [];
   uninstall: [item: AgentItem];
 }>();
 
 const ready = computed(
-  () =>
-    props.clientStatusesLoaded &&
-    !props.clientContentLoading &&
-    props.clientInstalled,
+  () => props.statusLoaded && !props.contentLoading && props.agentInstalled,
 );
+const statusLabel = computed(() => {
+  if (!props.statusLoaded) return "检测中";
+  if (!props.status?.installed) return "未检测到智能体";
+  return props.status.version ?? "";
+});
 
 function updateActiveSection(value: string | number | boolean | null) {
   if (typeof value === "string") activeSection.value = value as AgentSection;
@@ -44,18 +51,21 @@ function updateActiveSection(value: string | number | boolean | null) {
   <WorkspaceLayout :ready="ready">
     <template #status>
       <Loading
-        v-if="!clientStatusesLoaded"
+        v-if="!statusLoaded"
         visible
         text="正在检测智能体安装状态..."
       />
       <Loading
-        v-else-if="clientContentLoading"
+        v-else-if="contentLoading"
         visible
         text="正在读取智能体设置..."
       />
       <section v-else class="workspace-unavailable">
         <Icon icon="ph:download-simple" size="24" />
-        <p>未检测到本机安装</p>
+        <p>未检测到智能体</p>
+        <p class="workspace-unavailable__hint">
+          安装 {{ agentDefinition.label }} 后刷新。
+        </p>
       </section>
     </template>
     <template #toolbar>
@@ -65,15 +75,16 @@ function updateActiveSection(value: string | number | boolean | null) {
         variant="button"
         @update:model-value="updateActiveSection"
       />
-      <div class="workspace-toolbar__actions">
-        <Button
-          icon="ph:sliders-horizontal"
-          aria-label="配置"
-          title="配置"
-          @click="emit('openSettings')"
-        >
-          配置
-        </Button>
+      <div class="agent-identity">
+        <div class="agent-identity__text">
+          <span class="agent-identity__name">{{ agentDefinition.label }}</span>
+          <span v-if="statusLabel" class="agent-identity__status">
+            {{ statusLabel }}
+          </span>
+        </div>
+        <span class="agent-identity__icon">
+          <AgentIcon :size="20" />
+        </span>
       </div>
     </template>
     <AgentRulesPreview v-if="activeSection === 'rules'" :content="rules" />
@@ -114,5 +125,47 @@ function updateActiveSection(value: string | number | boolean | null) {
 
 .workspace-unavailable p {
   margin: 0;
+}
+
+.workspace-unavailable__hint {
+  color: var(--st-text-muted);
+  font-size: var(--text-sm);
+}
+
+.agent-identity {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--spacing-sm);
+}
+
+.agent-identity__text {
+  display: grid;
+  justify-items: end;
+  gap: 2px;
+}
+
+.agent-identity__icon {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid var(--st-border-divider);
+  border-radius: var(--radius-md);
+  background: var(--st-bg-elevated);
+}
+
+.agent-identity__name {
+  color: var(--st-text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.agent-identity__status {
+  color: var(--st-text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.2;
 }
 </style>

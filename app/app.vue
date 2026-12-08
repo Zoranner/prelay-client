@@ -39,7 +39,7 @@ onMounted(async () => {
   if (!isDesktopRuntime()) return;
 
   void clientUpdate.start();
-  void agentWorkspace.refreshClientStatuses();
+  void agentWorkspace.refreshAgentStatus();
   void tryLoadModelCatalog();
   if (relayUrl.value) {
     void extensionStream.start();

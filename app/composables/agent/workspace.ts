@@ -1,125 +1,99 @@
-import type {
-  AgentClient,
-  AgentClientItems,
-  AgentSettings,
-} from "~/types/relay";
-import { clientSupportsSettings } from "~/utils/agent/client";
-import { useAgentClientStatus } from "~/composables/agent/clientStatus";
+import type { AgentItem, CodexSettings } from "~/types/relay";
+import { useAgentStatus } from "~/composables/agent/status";
 import { waitForAgentSync } from "~/composables/agent/sync";
 
-function emptyClientFlags() {
-  return {
-    codexCli: false,
-    chatgpt: false,
-  } satisfies Record<AgentClient, boolean>;
-}
-
-const clientContentRequests: Partial<Record<AgentClient, Promise<void>>> = {};
+let itemsRequest: Promise<void> | undefined;
 
 export function useAgentWorkspace() {
   const { invokeLocalCommand } = useLocalCommand();
-  const {
-    clientStatuses,
-    clientStatusesLoaded,
-    clientStatusesLoading,
-    refreshClientStatuses,
-  } = useAgentClientStatus();
-  const clientItems = useState<Partial<Record<AgentClient, AgentClientItems>>>(
-    "agent-workspace-client-items",
-    () => ({}),
-  );
-  const itemsLoading = useState<Record<AgentClient, boolean>>(
+  const { status, statusLoaded, statusLoading, refreshAgentStatus } =
+    useAgentStatus();
+  const items = useState<AgentItem[]>("agent-workspace-items", () => []);
+  const itemsLoaded = useState("agent-workspace-items-loaded", () => false);
+  const itemsLoading = useState(
     "agent-workspace-items-loading",
-    emptyClientFlags,
+    () => false,
   );
-  const settings = useState<Partial<Record<AgentClient, AgentSettings>>>(
+  const settings = useState<CodexSettings | null>(
     "agent-workspace-settings",
-    () => ({}),
+    () => null,
   );
-  const settingsLoading = useState<Record<AgentClient, boolean>>(
+  const settingsLoading = useState(
     "agent-workspace-settings-loading",
-    emptyClientFlags,
+    () => false,
   );
-  const settingsLoaded = useState<Record<AgentClient, boolean>>(
+  const settingsLoaded = useState(
     "agent-workspace-settings-loaded",
-    emptyClientFlags,
+    () => false,
   );
 
-  async function loadClientItems(client: AgentClient, force = false) {
-    if (!force && (clientItems.value[client] || itemsLoading.value[client])) {
+  async function loadItems(force = false) {
+    if (!force && (itemsLoaded.value || itemsLoading.value)) {
       return;
     }
-    if (clientContentRequests[client]) return clientContentRequests[client];
+    if (itemsRequest) return itemsRequest;
 
-    itemsLoading.value[client] = true;
-    clientContentRequests[client] = (async () => {
+    itemsLoading.value = true;
+    itemsRequest = (async () => {
       try {
-        const items = await invokeLocalCommand<AgentClientItems>(
+        items.value = await invokeLocalCommand<AgentItem[]>(
           "agent_items_get",
-          { client },
+          undefined,
           { notify: false, trackPending: false },
         );
-        clientItems.value = { ...clientItems.value, [client]: items };
+        itemsLoaded.value = true;
       } catch {
         // The page represents unavailable local content with an empty result.
       } finally {
-        itemsLoading.value[client] = false;
-        clientContentRequests[client] = undefined;
+        itemsLoading.value = false;
+        itemsRequest = undefined;
       }
     })();
 
-    return clientContentRequests[client];
+    return itemsRequest;
   }
 
-  async function loadSettings(client: AgentClient, force = false) {
-    if (!clientSupportsSettings(client)) return;
-    if (
-      !force &&
-      (settingsLoaded.value[client] || settingsLoading.value[client])
-    ) {
+  async function loadSettings(force = false) {
+    if (!force && (settingsLoaded.value || settingsLoading.value)) {
       return;
     }
 
-    settingsLoading.value[client] = true;
+    settingsLoading.value = true;
     try {
       // 接入点改动后的对账先落盘，避免读到旧连接信息再原样写回。
       await waitForAgentSync();
-      const value = await invokeLocalCommand<AgentSettings>(
+      settings.value = await invokeLocalCommand<CodexSettings>(
         "agent_settings_get",
-        { client },
+        undefined,
         { notify: false, trackPending: false },
       );
-      settings.value = { ...settings.value, [client]: value };
-      settingsLoaded.value[client] = true;
+      settingsLoaded.value = true;
     } catch {
       // The page-level loading state represents unavailable local settings.
     } finally {
-      settingsLoading.value[client] = false;
+      settingsLoading.value = false;
     }
   }
 
-  async function refreshClient(client: AgentClient) {
-    await Promise.all([
-      loadClientItems(client, true),
-      loadSettings(client, true),
-    ]);
+  async function refreshAgent() {
+    await Promise.all([loadItems(true), loadSettings(true)]);
   }
 
-  async function reloadSettings(client: AgentClient) {
-    await loadSettings(client, true);
+  async function reloadSettings() {
+    await loadSettings(true);
   }
 
   return {
-    clientStatuses,
-    clientStatusesLoaded,
-    clientStatusesLoading,
-    clientItems,
+    status,
+    statusLoaded,
+    statusLoading,
+    refreshAgentStatus,
+    items,
     itemsLoading,
     settings,
     settingsLoading,
     settingsLoaded,
-    refreshClientStatuses,
-    refreshClient,
+    refreshAgent,
     reloadSettings,
   };
 }

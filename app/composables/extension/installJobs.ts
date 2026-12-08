@@ -1,6 +1,5 @@
 import { useConfirm, useNotification } from "@stellar/ui";
 import type {
-  AgentClient,
   ExtensionCatalogPackage,
   ExtensionInstallResult,
 } from "~/types/relay";
@@ -13,7 +12,6 @@ type InstallJob = {
 
 type InstallRequest = {
   package: ExtensionCatalogPackage;
-  clients: AgentClient[];
 };
 
 function busyLabel(extension: ExtensionCatalogPackage) {
@@ -56,7 +54,6 @@ export function useExtensionInstallJobs() {
       {
         request: {
           package: request.package,
-          clients: request.clients,
           overwrite,
         },
       },
@@ -71,20 +68,20 @@ export function useExtensionInstallJobs() {
     if (isRuleExtension(extension)) {
       return confirmAction({
         title: "切换本机全局规则",
-        message: "本机全局规则将被替换，是否继续？",
-        description: `${detail ?? "切换会用当前规则包内容替换本机全局规则文档。"} 旧规则内容会备份到 .prelay/backups/rules。`,
+        message: `当前全局规则将被规则包“${extension.name}”替换。`,
+        description: `${detail ? `${detail} ` : ""}原规则会备份到 .prelay/backups/rules。`,
         confirmText: "切换",
         danger: true,
       });
     }
     return confirmAction({
-      title: isMcpExtension(extension) ? "覆盖已有 MCP 配置" : "覆盖已有技能",
+      title: isMcpExtension(extension) ? "覆盖 MCP 配置" : "覆盖 Skill",
       message: isMcpExtension(extension)
-        ? "目标 MCP 服务名已存在，是否覆盖安装？"
-        : "目标技能目录已存在，是否覆盖安装？",
+        ? "目标 MCP 服务名已存在。"
+        : "目标 Skill 目录已存在。",
       description: isMcpExtension(extension)
-        ? "覆盖会替换目标 MCP 服务配置，并更新当前扩展包的版本记录。"
-        : "覆盖会删除该技能目录中的现有文件，然后写入当前扩展包内容。",
+        ? "覆盖会替换该 MCP 服务配置，并更新扩展安装状态。"
+        : "覆盖会删除该 Skill 目录中的现有文件，然后写入当前扩展包内容。",
       confirmText: "覆盖",
       danger: true,
     });
@@ -142,12 +139,19 @@ export function useExtensionInstallJobs() {
           return false;
         }
         if (error.code !== "extension_target_exists") throw caught;
-        if (!(await confirmOverwrite(request.package, error.message)))
+        if (
+          !(await confirmOverwrite(
+            request.package,
+            errorText(toRelayError(caught)),
+          ))
+        )
           return false;
         result = await run(request, true);
       }
       if (result.warning) {
-        notifications.warning(result.warning, { title: "Hook 信任未写入" });
+        notifications.warning(result.warning, {
+          title: "Hook 信任配置未生效",
+        });
       }
       notifications.success(result.message || "扩展已安装");
       await refreshCatalog(request.package);

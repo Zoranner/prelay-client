@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Table, TagGroup, useNotification } from "@stellar/ui";
+import { Button, EmptyState, Table, TagGroup, useNotification } from "@stellar/ui";
 import type { ExtensionCatalogPackage } from "~/types/relay";
 import ExtensionInstallationScope from "~/components/extensions/install/Scope.vue";
 import { extensionArtifactLabels } from "~/utils/extension/artifacts";
@@ -129,12 +129,19 @@ const columns = computed(() => {
     class="extension-catalog-table"
     :columns="columns"
     :data="rows as ExtensionRow[]"
-    empty-text="暂无此类扩展"
     :loading="pending"
     fixed-header
     layout="fixed"
     row-key="name"
   >
+    <template #empty>
+      <EmptyState
+        size="small"
+        icon="ph:tray"
+        title="暂无此类扩展"
+        description="当前分类没有可用扩展"
+      />
+    </template>
     <template #cell-name="{ row }">
       <span class="extension-catalog-name" :title="row.name">
         {{ row.name }}

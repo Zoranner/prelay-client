@@ -8,25 +8,24 @@ pub mod settings;
 #[cfg(test)]
 mod tests;
 
-pub use discovery::{agent_client_statuses, agent_client_versions, installed_agent_clients};
+pub use discovery::{agent_installed, agent_status};
 pub use items::{
-    agent_rule_targets, agent_rule_targets_with_clients, agent_skill_target_roots,
-    agent_skill_targets, scan_agent_items, scan_user_items, uninstall_user_item,
+    agent_rule_target, agent_skill_target_root, scan_agent_items, uninstall_user_item,
 };
 pub use links::{AgentEndpointLinks, AgentEndpointLinksStore};
 pub use model::{
-    AgentArtifactGroup, AgentClient, AgentClientItems, AgentClientStatus, AgentClientVersion,
-    AgentItem, AgentItemKind, AgentItemSource, AgentItemsSnapshot, REGISTERED_AGENT_CLIENTS,
+    AgentArtifactGroup, AgentInstallation, AgentInstallationForm, AgentItem, AgentItemKind,
+    AgentItemSource, AgentStatus,
 };
 
 pub(crate) use discovery::{chatgpt_desktop_version, command_client_version, command_path};
-pub(crate) use integrations::codex_cli::{
+pub(crate) use integrations::codex::{
     mcp_manifest_fingerprint as codex_mcp_manifest_fingerprint,
     mcp_server_exists as codex_mcp_server_exists,
     mcp_server_fingerprint as codex_mcp_server_fingerprint,
     remove_mcp_server as remove_codex_mcp_server, upsert_mcp_server as upsert_codex_mcp_server,
 };
-pub(crate) use items::{remove_codex_config_item, remove_skill_directory, scan_codex};
+pub(crate) use items::{remove_skill_directory, scan_codex};
 
 #[cfg(all(test, windows))]
 pub(crate) use discovery::{
@@ -34,8 +33,4 @@ pub(crate) use discovery::{
 };
 
 #[cfg(test)]
-pub(crate) use discovery::{
-    agent_client_statuses_with, command_path_in, command_version_from_output,
-};
-#[cfg(test)]
-pub(crate) use items::scan_user_items_with_installation;
+pub(crate) use discovery::{agent_status_with, command_path_in, command_version_from_output};

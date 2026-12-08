@@ -1,6 +1,5 @@
-import type { AgentClient, AgentItemKind } from "~/types/relay";
+import type { AgentItemKind } from "~/types/relay";
 import codexIcon from "@lobehub/icons-static-svg/icons/codex.svg";
-import openaiIcon from "@lobehub/icons-static-svg/icons/openai.svg";
 
 export type AgentSection = "rules" | AgentItemKind;
 export type AgentSectionOption = {
@@ -9,59 +8,16 @@ export type AgentSectionOption = {
   icon: string;
 };
 
+/** 当前唯一支持的智能体。替换实现时只改这里和宿主集成。 */
+export const agentDefinition = {
+  label: "Codex",
+  icon: codexIcon,
+} as const;
+
 export const agentSectionOptions: AgentSectionOption[] = [
   { value: "rules", label: "规则", icon: "ph:notebook" },
-  { value: "plugin", label: "插件", icon: "ph:puzzle-piece" },
-  { value: "mcp", label: "MCP", icon: "ph:terminal-window" },
+  { value: "plugin", label: "插件", icon: "ph:package" },
+  { value: "mcp", label: "MCP", icon: "ph:plugs-connected" },
   { value: "skill", label: "Skill", icon: "ph:book-open-text" },
-  { value: "hook", label: "Hook", icon: "ph:webhooks-logo" },
+  { value: "hook", label: "Hook", icon: "ph:lightning" },
 ];
-
-export const agentClientDefinitions: Array<{
-  client: AgentClient;
-  label: string;
-  icon: string;
-  configurable: boolean;
-  monochrome: boolean;
-  sections: AgentSection[];
-}> = [
-  {
-    client: "codexCli",
-    label: "Codex CLI",
-    icon: codexIcon,
-    configurable: true,
-    monochrome: true,
-    sections: ["rules", "plugin", "mcp", "skill", "hook"],
-  },
-  {
-    client: "chatgpt",
-    label: "ChatGPT",
-    icon: openaiIcon,
-    configurable: true,
-    monochrome: true,
-    sections: ["rules", "plugin", "mcp", "skill", "hook"],
-  },
-];
-
-export const agentClients = agentClientDefinitions.map(({ client }) => client);
-
-const agentClientPriority: Record<AgentClient, number> = {
-  chatgpt: 0,
-  codexCli: 1,
-};
-
-export function sortAgentClients<
-  T extends { client: AgentClient; installed: boolean },
->(clients: T[]) {
-  return [...clients].sort(
-    (left, right) =>
-      Number(right.installed) - Number(left.installed) ||
-      agentClientPriority[left.client] - agentClientPriority[right.client],
-  );
-}
-
-export function clientSupportsSettings(client: AgentClient) {
-  return agentClientDefinitions.some(
-    (definition) => definition.client === client && definition.configurable,
-  );
-}

@@ -1,6 +1,6 @@
 import { useConfirm, useNotification } from "@stellar/ui";
 
-import type { AgentClient, AgentItem } from "~/types/relay";
+import type { AgentItem } from "~/types/relay";
 import {
   agentUninstallMessage,
   agentUninstallTitle,
@@ -8,7 +8,6 @@ import {
 import { agentUninstallDescription } from "~/utils/agent/uninstall";
 
 type AgentItemRemoval = {
-  client: AgentClient;
   kind: AgentItem["kind"];
   name: string;
   sourcePath: string;
@@ -16,8 +15,7 @@ type AgentItemRemoval = {
 };
 
 export function useAgentItemActions(options: {
-  client: Readonly<Ref<AgentClient>>;
-  refreshClient: (client: AgentClient) => Promise<void>;
+  refreshAgent: () => Promise<void>;
   remove: (request: AgentItemRemoval) => Promise<unknown>;
 }) {
   const { confirm } = useConfirm();
@@ -35,22 +33,17 @@ export function useAgentItemActions(options: {
       title: agentUninstallTitle(item),
       message: agentUninstallMessage(item),
       description: agentUninstallDescription(item),
-      confirmText: "卸载",
+      confirmText: item.kind === "hook" ? "移除" : "卸载",
       danger: true,
     });
     if (!confirmed) return;
     await options.remove({
-      client: options.client.value,
       kind: item.kind,
       name: item.name,
       sourcePath: item.sourcePath,
       hookHash: item.hookHash,
     });
-    await Promise.all(
-      (["codexCli", "chatgpt"] as const).map((client) =>
-        options.refreshClient(client),
-      ),
-    );
+    await options.refreshAgent();
     notifications.success(
       managed ? "扩展包已卸载" : `${kindLabels[item.kind]}已卸载`,
     );

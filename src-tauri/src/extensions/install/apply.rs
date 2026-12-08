@@ -5,10 +5,7 @@ use std::{
 
 use prelay_protocol::{ExtensionInstallBundle, ExtensionKind};
 
-use crate::{
-    agents::{agent_skill_target_roots, AgentClient},
-    relay::client::ClientError,
-};
+use crate::{agents::agent_skill_target_root, relay::client::ClientError};
 
 use super::super::{
     host_state::{normalize_path, HostState, PluginArtifact},
@@ -18,7 +15,6 @@ use super::super::{
 pub(super) fn apply_artifacts(
     home: &Path,
     bundle: &ExtensionInstallBundle,
-    clients: &[AgentClient],
     overwrite: bool,
     state: &HostState,
     manifests: &BTreeMap<String, prelay_protocol::ExtensionMcpManifest>,
@@ -34,7 +30,7 @@ pub(super) fn apply_artifacts(
     for artifact in &bundle.artifacts {
         match artifact.kind {
             ExtensionKind::Skill => {
-                for target in agent_skill_target_roots(clients, home) {
+                if let Some(target) = agent_skill_target_root(home) {
                     let installed = skills::install_skill_files(
                         &target,
                         &bundle.name,

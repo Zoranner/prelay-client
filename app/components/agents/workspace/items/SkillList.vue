@@ -44,7 +44,12 @@ const emit = defineEmits<{
       </AgentItemRow>
     </div>
     <div v-else class="agent-empty-state">
-      <EmptyState size="small" icon="ph:book-open-text" title="暂无 Skill" />
+      <EmptyState
+        size="small"
+        icon="ph:tray"
+        title="暂无 Skill"
+        description="当前没有已安装的 Skill"
+      />
     </div>
   </div>
 </template>

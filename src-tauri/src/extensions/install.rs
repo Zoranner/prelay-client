@@ -16,7 +16,7 @@ use super::{
 };
 
 use crate::{
-    agents::{agent_rule_targets, agent_skill_target_roots, AgentClient},
+    agents::{agent_rule_target, agent_skill_target_root},
     identity::registration::authenticated_api,
     relay::client::ClientError,
     NativeState,
@@ -49,7 +49,7 @@ pub async fn install_extension(
             .await?
     };
     validate_package_bundle(&request.package, &bundle)?;
-    let outcome = install_prepared_bundle(home, &bundle, &request.clients, request.overwrite)?;
+    let outcome = install_prepared_bundle(home, &bundle, request.overwrite)?;
     Ok(ExtensionInstallResult {
         message: format!("已安装{}。", bundle.name),
         review: outcome.review,
@@ -102,12 +102,10 @@ pub async fn read_mcp_install_manifest(
 pub(crate) fn install_prepared_bundle(
     home: &Path,
     bundle: &ExtensionInstallBundle,
-    clients: &[AgentClient],
     overwrite: bool,
 ) -> Result<PreparedInstall, ClientError> {
     validate_bundle(bundle)?;
-    let host = ExtensionHost::from_clients(clients)
-        .ok_or_else(|| ClientError::new("invalid_request", "未选择可安装的客户端。"))?;
+    let host = ExtensionHost::Codex;
     let _lock = host_state::lock(home, host)?;
     host_state::ensure_migrated_locked(home)?;
     let state = HostState::load_locked(home, host)?;
@@ -117,11 +115,10 @@ pub(crate) fn install_prepared_bundle(
         .iter()
         .any(|artifact| artifact.kind == ExtensionKind::Rule)
     {
-        install_rule_bundle(home, host, clients, bundle, overwrite, &state)?;
+        install_rule_bundle(home, host, bundle, overwrite, &state)?;
         return Ok(PreparedInstall::default());
     }
-    let (review, trust_warning) =
-        install_plugin_bundle(home, host, clients, bundle, overwrite, &state)?;
+    let (review, trust_warning) = install_plugin_bundle(home, host, bundle, overwrite, &state)?;
     Ok(PreparedInstall {
         review,
         trust_warning,
@@ -131,7 +128,6 @@ pub(crate) fn install_prepared_bundle(
 fn install_rule_bundle(
     home: &Path,
     host: ExtensionHost,
-    clients: &[AgentClient],
     bundle: &ExtensionInstallBundle,
     overwrite: bool,
     state: &HostState,
@@ -143,7 +139,7 @@ fn install_rule_bundle(
         .ok_or_else(|| ClientError::new("invalid_response", "规则制品为空。"))?;
     let mut rules_state = state.rules.clone();
     let mut plans = Vec::new();
-    for target in agent_rule_targets(clients, home) {
+    if let Some(target) = agent_rule_target(home) {
         let key = normalize_path(&target);
         let previous = rules_state.targets.get(&key).cloned();
         match ownership::rule_owner(state, &bundle.name, &target) {
@@ -203,12 +199,11 @@ fn install_rule_bundle(
 fn install_plugin_bundle(
     home: &Path,
     host: ExtensionHost,
-    clients: &[AgentClient],
     bundle: &ExtensionInstallBundle,
     overwrite: bool,
     state: &HostState,
 ) -> Result<(Vec<HookReviewItem>, Option<String>), ClientError> {
-    let skill_targets = agent_skill_target_roots(clients, home);
+    let skill_target = agent_skill_target_root(home);
     let mcp_target = normalize_path(&home.join(".codex").join("config.toml"));
     let hook_target = normalize_path(&home.join(".codex").join("hooks.json"));
     let mut planned = Vec::new();
@@ -232,7 +227,7 @@ fn install_plugin_bundle(
     for artifact in &bundle.artifacts {
         match artifact.kind {
             ExtensionKind::Skill => {
-                for target in &skill_targets {
+                for target in skill_target.iter() {
                     let install = skills::preflight_skill_files(
                         target,
                         &bundle.name,
@@ -305,7 +300,7 @@ fn install_plugin_bundle(
     host_state::write_plugin(home, host, &installing)?;
 
     let existing = previous.is_some();
-    let applied = apply::apply_artifacts(home, bundle, clients, overwrite, state, &manifests);
+    let applied = apply::apply_artifacts(home, bundle, overwrite, state, &manifests);
     let (artifacts, review) = match applied {
         Ok(applied) => applied,
         Err(error) => {

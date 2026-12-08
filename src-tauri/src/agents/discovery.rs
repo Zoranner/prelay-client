@@ -9,7 +9,7 @@ use std::{
 
 use super::{
     integrations::integration,
-    model::{AgentClient, AgentClientStatus, AgentClientVersion, REGISTERED_AGENT_CLIENTS},
+    model::{AgentInstallation, AgentInstallationForm, AgentStatus},
 };
 
 #[cfg(windows)]
@@ -46,55 +46,33 @@ const PACKAGE_FAMILIES_KEY: &str = "Software\\Classes\\Local Settings\\Software\
 #[cfg(windows)]
 const UNINSTALL_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
 
-pub fn agent_client_versions(clients: Vec<AgentClient>) -> Vec<AgentClientVersion> {
-    clients
-        .into_iter()
-        .map(|client| {
-            thread::spawn(move || AgentClientVersion {
-                client,
-                version: integration(client).version(),
-            })
-        })
-        .filter_map(|task| task.join().ok())
-        .collect()
+pub fn agent_status() -> AgentStatus {
+    agent_status_with(|| integration().installations())
 }
 
-pub fn agent_client_statuses() -> Vec<AgentClientStatus> {
-    agent_client_statuses_with(agent_client_is_installed, agent_client_versions)
+pub(crate) fn agent_status_with(
+    load_installations: impl FnOnce() -> Vec<AgentInstallation>,
+) -> AgentStatus {
+    let installations = load_installations();
+    AgentStatus {
+        installed: !installations.is_empty(),
+        version: preferred_version(&installations),
+        installations,
+    }
 }
 
-pub fn installed_agent_clients() -> Vec<AgentClient> {
-    REGISTERED_AGENT_CLIENTS
-        .into_iter()
-        .filter(|client| agent_client_is_installed(*client))
-        .collect()
+/// CLI 优先；只有桌面端时用桌面端版本。
+fn preferred_version(installations: &[AgentInstallation]) -> Option<String> {
+    installations
+        .iter()
+        .find(|installation| installation.form == AgentInstallationForm::Cli)
+        .or_else(|| installations.first())
+        .and_then(|installation| installation.version.clone())
 }
 
-pub(crate) fn agent_client_statuses_with(
-    is_installed: impl Fn(AgentClient) -> bool,
-    load_versions: impl Fn(Vec<AgentClient>) -> Vec<AgentClientVersion>,
-) -> Vec<AgentClientStatus> {
-    let installed_clients = REGISTERED_AGENT_CLIENTS
-        .into_iter()
-        .filter(|client| is_installed(*client))
-        .collect::<Vec<_>>();
-    let versions = load_versions(installed_clients.clone());
-
-    REGISTERED_AGENT_CLIENTS
-        .into_iter()
-        .map(|client| AgentClientStatus {
-            client,
-            installed: installed_clients.contains(&client),
-            version: versions
-                .iter()
-                .find(|version| version.client == client)
-                .and_then(|version| version.version.clone()),
-        })
-        .collect()
-}
-
-pub(crate) fn agent_client_is_installed(client: AgentClient) -> bool {
-    integration(client).is_installed()
+/// 轻量安装判断：不启动 CLI 版本命令，供扩展安装与对账路径使用。
+pub fn agent_installed() -> bool {
+    command_path("codex").is_some() || chatgpt_desktop_version().is_some()
 }
 
 pub(crate) fn command_path(command: &str) -> Option<PathBuf> {

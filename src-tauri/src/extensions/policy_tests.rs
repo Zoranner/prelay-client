@@ -7,8 +7,6 @@ use prelay_protocol::{
 };
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::{
     host_state::{
         normalize_path, write_plugin, ExtensionHost, HostState, PluginArtifact, PluginRecord,
@@ -50,7 +48,7 @@ fn package_at(name: &str, tag: &str, commit: &str, policy: ExtensionPolicy) -> E
         catalog_kind: CatalogKind::Plugin,
         artifacts: Vec::new(),
         install_action: Default::default(),
-        installed_clients: Vec::new(),
+        installed: false,
         policy,
         sync_phase: None,
     }
@@ -105,16 +103,10 @@ fn uninstalls_a_deprecated_package_in_installing_state() {
     .unwrap();
     let packages = vec![package("old", "v1.0.0", ExtensionPolicy::Deprecated)];
 
-    let planned = plan(
-        home,
-        ExtensionHost::Codex,
-        &packages,
-        &[AgentClient::CodexCli],
-    )
-    .unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_uninstall, vec!["old".to_string()]);
 
-    let outcome = execute(home, &planned, &[AgentClient::CodexCli], &BTreeMap::new());
+    let outcome = execute(home, &planned, &BTreeMap::new());
     assert_eq!(outcome.uninstalled, vec!["old".to_string()]);
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()
@@ -140,13 +132,7 @@ fn reports_a_deprecated_package_with_conflicting_ownership() {
     .unwrap();
     let packages = vec![package("old", "v1.0.0", ExtensionPolicy::Deprecated)];
 
-    let planned = plan(
-        home,
-        ExtensionHost::Codex,
-        &packages,
-        &[AgentClient::CodexCli],
-    )
-    .unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert!(planned.auto_uninstall.is_empty());
     assert_eq!(planned.failures[0].code, "local_extensions_conflict");
 }
@@ -157,24 +143,23 @@ fn required_package_is_skipped_when_no_client_is_detected() {
     let home = directory.path();
     let packages = vec![package("must", "v1.0.0", ExtensionPolicy::Required)];
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &[]).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, false).unwrap();
     assert!(planned.auto_install.is_empty());
     assert!(planned.auto_uninstall.is_empty());
-    assert_eq!(planned.skip[0].reason, "no-client");
+    assert_eq!(planned.skip[0].reason, "not-installed");
 }
 
 #[test]
 fn required_hook_package_is_auto_installed() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
     let mut hook_package = skill_package("must", "v1.0.0", ExtensionPolicy::Required);
     hook_package.artifacts = vec![ExtensionArtifactSummary {
         kind: ExtensionKind::Hook,
         file_count: 1,
     }];
     let packages = vec![hook_package];
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1);
     assert_eq!(planned.auto_install[0].policy, ExtensionPolicy::Required);
 }
@@ -183,19 +168,12 @@ fn required_hook_package_is_auto_installed() {
 fn deprecated_package_is_auto_uninstalled() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
-    install_prepared_bundle(
-        home,
-        &skill_bundle("old", "v1.0.0", "shared"),
-        &clients,
-        false,
-    )
-    .unwrap();
+    install_prepared_bundle(home, &skill_bundle("old", "v1.0.0", "shared"), false).unwrap();
     let packages = vec![skill_package("old", "v1.0.0", ExtensionPolicy::Deprecated)];
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_uninstall, vec!["old".to_string()]);
-    let outcome = execute(home, &planned, &clients, &BTreeMap::new());
+    let outcome = execute(home, &planned, &BTreeMap::new());
     assert_eq!(outcome.uninstalled, vec!["old".to_string()]);
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()
@@ -207,16 +185,15 @@ fn deprecated_package_is_auto_uninstalled() {
 fn installs_missing_and_skips_up_to_date_required_packages() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
     let bundles = BTreeMap::from([("must".to_string(), skill_bundle("must", "v1.0.0", "must"))]);
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1);
-    let outcome = execute(home, &planned, &clients, &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.installed, vec!["must".to_string()]);
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert!(planned.auto_install.is_empty());
     assert_eq!(planned.skip[0].name, "must");
     assert_eq!(planned.skip[0].reason, "up-to-date");
@@ -226,14 +203,13 @@ fn installs_missing_and_skips_up_to_date_required_packages() {
 fn repairs_a_required_package_whose_artifact_was_removed() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
     let bundles = BTreeMap::from([("must".to_string(), skill_bundle("must", "v1.0.0", "must"))]);
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
-    execute(home, &planned, &clients, &bundles);
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
+    execute(home, &planned, &bundles);
     std::fs::remove_dir_all(home.join(".agents").join("skills").join("must")).unwrap();
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1, "缺失制品应触发补装");
 }
 
@@ -241,14 +217,7 @@ fn repairs_a_required_package_whose_artifact_was_removed() {
 fn updates_an_installed_normal_package() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
-    install_prepared_bundle(
-        home,
-        &skill_bundle("manual", "v1.0.0", "manual"),
-        &clients,
-        false,
-    )
-    .unwrap();
+    install_prepared_bundle(home, &skill_bundle("manual", "v1.0.0", "manual"), false).unwrap();
     let packages = vec![skill_package_at(
         "manual",
         "v1.1.0",
@@ -260,9 +229,9 @@ fn updates_an_installed_normal_package() {
         skill_bundle_at("manual", "v1.1.0", "def", "manual"),
     )]);
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1);
-    let outcome = execute(home, &planned, &clients, &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.installed, vec!["manual".to_string()]);
     assert_eq!(
         HostState::load(home, ExtensionHost::Codex)
@@ -278,11 +247,10 @@ fn updates_an_installed_normal_package() {
 fn repairs_a_modified_required_skill() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
     let bundles = BTreeMap::from([("must".to_string(), skill_bundle("must", "v1.0.0", "must"))]);
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
-    execute(home, &planned, &clients, &bundles);
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
+    execute(home, &planned, &bundles);
     let skill = home
         .join(".agents")
         .join("skills")
@@ -290,13 +258,13 @@ fn repairs_a_modified_required_skill() {
         .join("SKILL.md");
     std::fs::write(&skill, "edited").unwrap();
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(
         planned.auto_install.len(),
         1,
         "修改后的必装 Skill 应自动修复"
     );
-    let outcome = execute(home, &planned, &clients, &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.installed, vec!["must".to_string()]);
     assert_eq!(std::fs::read_to_string(&skill).unwrap(), "# Managed\n");
 }
@@ -305,14 +273,7 @@ fn repairs_a_modified_required_skill() {
 fn repairs_a_modified_normal_skill() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
-    install_prepared_bundle(
-        home,
-        &skill_bundle("manual", "v1.0.0", "manual"),
-        &clients,
-        false,
-    )
-    .unwrap();
+    install_prepared_bundle(home, &skill_bundle("manual", "v1.0.0", "manual"), false).unwrap();
     let packages = vec![skill_package("manual", "v1.0.0", ExtensionPolicy::Normal)];
     let bundles = BTreeMap::from([(
         "manual".to_string(),
@@ -325,9 +286,9 @@ fn repairs_a_modified_normal_skill() {
         .join("SKILL.md");
     std::fs::write(&skill, "edited").unwrap();
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1, "修改后的手动包应自动修复");
-    let outcome = execute(home, &planned, &clients, &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.installed, vec!["manual".to_string()]);
     assert_eq!(std::fs::read_to_string(&skill).unwrap(), "# Managed\n");
 }
@@ -336,7 +297,6 @@ fn repairs_a_modified_normal_skill() {
 fn required_install_overwrites_unmanaged_target() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
     let target = home
         .join(".agents")
         .join("skills")
@@ -347,9 +307,9 @@ fn required_install_overwrites_unmanaged_target() {
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
     let bundles = BTreeMap::from([("must".to_string(), skill_bundle("must", "v1.0.0", "must"))]);
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1);
-    let outcome = execute(home, &planned, &clients, &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.installed, vec!["must".to_string()]);
     assert_eq!(std::fs::read_to_string(&target).unwrap(), "# Managed\n");
 }
@@ -358,20 +318,13 @@ fn required_install_overwrites_unmanaged_target() {
 fn required_install_does_not_take_over_another_package() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
-    install_prepared_bundle(
-        home,
-        &skill_bundle("other", "v1.0.0", "shared"),
-        &clients,
-        false,
-    )
-    .unwrap();
+    install_prepared_bundle(home, &skill_bundle("other", "v1.0.0", "shared"), false).unwrap();
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
     let bundles = BTreeMap::from([("must".to_string(), skill_bundle("must", "v1.0.0", "shared"))]);
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1);
-    let outcome = execute(home, &planned, &clients, &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.failed[0].code, "extension_owned_by_other");
 }
 
@@ -379,7 +332,6 @@ fn required_install_does_not_take_over_another_package() {
 fn reinstalls_a_required_package_in_removing_state() {
     let directory = tempdir().unwrap();
     let home = directory.path();
-    let clients = [AgentClient::CodexCli];
     write_plugin(
         home,
         ExtensionHost::Codex,
@@ -389,9 +341,9 @@ fn reinstalls_a_required_package_in_removing_state() {
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
     let bundles = BTreeMap::from([("must".to_string(), skill_bundle("must", "v1.0.0", "must"))]);
 
-    let planned = plan(home, ExtensionHost::Codex, &packages, &clients).unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert_eq!(planned.auto_install.len(), 1);
-    let outcome = execute(home, &planned, &clients, &bundles);
+    let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.installed, vec!["must".to_string()]);
     assert_eq!(
         HostState::load(home, ExtensionHost::Codex)
@@ -412,13 +364,7 @@ fn readonly_state_reports_failure_instead_of_installing() {
     write_plugin(home, ExtensionHost::Codex, &record).unwrap();
     let packages = vec![skill_package("must", "v1.0.0", ExtensionPolicy::Required)];
 
-    let planned = plan(
-        home,
-        ExtensionHost::Codex,
-        &packages,
-        &[AgentClient::CodexCli],
-    )
-    .unwrap();
+    let planned = plan(home, ExtensionHost::Codex, &packages, true).unwrap();
     assert!(planned.auto_install.is_empty());
     assert_eq!(planned.failures[0].code, "local_extensions_readonly");
 }

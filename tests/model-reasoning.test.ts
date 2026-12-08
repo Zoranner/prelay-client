@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { CatalogLanguageModelResponse } from "~/types/relay";
 import {
   codexSettingsPayload,
-  createAgentConfiguration,
+  createCodexSettingsDraft,
 } from "~/utils/agent/settings";
 import {
   normalizeReasoningEffort,
@@ -45,40 +45,39 @@ function model(
 }
 
 describe("reasoning effort adapter", () => {
-  test("leaves new Codex and ChatGPT drafts unset before a model is selected", () => {
-    const configuration = createAgentConfiguration();
+  test("leaves the Codex draft unset before a model is selected", () => {
+    const draft = createCodexSettingsDraft();
 
-    expect(configuration.codexCli.reasoningEffort).toBe("");
-    expect(configuration.chatgpt.reasoningEffort).toBe("");
+    expect(draft.reasoningEffort).toBe("");
   });
 
   test("omits an empty reasoning override from the payload", () => {
-    const configuration = createAgentConfiguration();
+    const draft = createCodexSettingsDraft();
 
-    expect(codexSettingsPayload(configuration.codexCli)).not.toHaveProperty(
+    expect(codexSettingsPayload(draft)).not.toHaveProperty(
       "reasoningEffort",
     );
 
-    configuration.codexCli.reasoningEffort = "  \t";
-    expect(codexSettingsPayload(configuration.codexCli)).not.toHaveProperty(
+    draft.reasoningEffort = "  \t";
+    expect(codexSettingsPayload(draft)).not.toHaveProperty(
       "reasoningEffort",
     );
   });
 
   test("omits the rules text from the settings payload", () => {
-    const configuration = createAgentConfiguration();
-    configuration.codexCli.rules = "# Managed\n";
+    const draft = createCodexSettingsDraft();
+    draft.rules = "# Managed\n";
 
-    expect(codexSettingsPayload(configuration.codexCli)).not.toHaveProperty(
+    expect(codexSettingsPayload(draft)).not.toHaveProperty(
       "rules",
     );
   });
 
   test("preserves an explicit max reasoning override in the payload", () => {
-    const configuration = createAgentConfiguration();
-    configuration.codexCli.reasoningEffort = "max";
+    const draft = createCodexSettingsDraft();
+    draft.reasoningEffort = "max";
 
-    expect(codexSettingsPayload(configuration.codexCli)).toHaveProperty(
+    expect(codexSettingsPayload(draft)).toHaveProperty(
       "reasoningEffort",
       "max",
     );

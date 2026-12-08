@@ -53,7 +53,12 @@ function transportLabel(transport: string | null) {
       </AgentItemRow>
     </div>
     <div v-else class="agent-empty-state">
-      <EmptyState size="small" icon="ph:terminal-window" title="暂无 MCP" />
+      <EmptyState
+        size="small"
+        icon="ph:tray"
+        title="暂无 MCP"
+        description="当前没有已安装的 MCP"
+      />
     </div>
   </div>
 </template>

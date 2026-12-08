@@ -3,7 +3,7 @@ use std::fs;
 use serde_json::json;
 use tempfile::tempdir;
 
-use crate::agents::{AgentClient, AgentItemKind};
+use crate::agents::AgentItemKind;
 
 #[test]
 fn unmanaged_hooks_use_event_and_handler_hash_without_fabricated_names() {
@@ -31,8 +31,7 @@ fn unmanaged_hooks_use_event_and_handler_hash_without_fabricated_names() {
     )
     .unwrap();
 
-    let hooks = crate::agents::scan_agent_items(home, AgentClient::CodexCli)
-        .items
+    let hooks = crate::agents::scan_agent_items(home)
         .into_iter()
         .filter(|item| item.kind == AgentItemKind::Hook)
         .collect::<Vec<_>>();

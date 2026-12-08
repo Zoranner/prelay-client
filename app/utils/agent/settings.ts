@@ -1,4 +1,4 @@
-import type { AgentClient, CatalogLanguageModelResponse } from "~/types/relay";
+import type { CatalogLanguageModelResponse } from "~/types/relay";
 
 type AgentConnectionModel = {
   modelName: string;
@@ -27,31 +27,15 @@ export type CodexSettingsDraft = {
   rules: string;
 };
 
-export type ChatGptSettingsDraft = CodexSettingsDraft;
-
-export type AgentConfiguration = {
-  codexCli: CodexSettingsDraft;
-  chatgpt: ChatGptSettingsDraft;
-};
-
 export type AgentSettingsSaveRequest = {
-  settings: {
-    client: AgentClient;
-    settings: Record<string, unknown>;
-  };
-  connection: {
-    client: AgentClient;
-    connection: Record<
-      string,
-      | string
-      | undefined
-      | AgentConnectionModel[]
-      | CatalogLanguageModelResponse[]
-    >;
-  } | null;
+  settings: Record<string, unknown>;
+  connection: Record<
+    string,
+    string | undefined | AgentConnectionModel[] | CatalogLanguageModelResponse[]
+  > | null;
 };
 
-function createCodexSettingsDraft(): CodexSettingsDraft {
+export function createCodexSettingsDraft(): CodexSettingsDraft {
   return {
     endpoint: "",
     model: "",
@@ -74,32 +58,16 @@ function createCodexSettingsDraft(): CodexSettingsDraft {
   };
 }
 
-export function createAgentConfiguration(): AgentConfiguration {
-  return {
-    codexCli: createCodexSettingsDraft(),
-    chatgpt: createCodexSettingsDraft(),
-  };
+export function copyCodexSettings(
+  source: CodexSettingsDraft,
+  target: CodexSettingsDraft,
+) {
+  Object.assign(target, source, {
+    features: { ...source.features },
+  });
 }
 
-export function copyAgentClientSettings(
-  source: AgentConfiguration,
-  target: AgentConfiguration,
-  client: AgentClient,
-) {
-  if (client === "codexCli") {
-    Object.assign(target.codexCli, source.codexCli, {
-      features: { ...source.codexCli.features },
-    });
-  } else if (client === "chatgpt") {
-    Object.assign(target.chatgpt, source.chatgpt, {
-      features: { ...source.chatgpt.features },
-    });
-  }
-}
-
-export function codexSettingsPayload(
-  settings: CodexSettingsDraft | ChatGptSettingsDraft,
-) {
+export function codexSettingsPayload(settings: CodexSettingsDraft) {
   const { reasoningEffort, rules, ...payload } = settings;
 
   if (reasoningEffort.trim() !== "") {

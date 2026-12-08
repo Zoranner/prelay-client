@@ -7,12 +7,10 @@ use prelay_protocol::{
 use serde_json::json;
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::{
     host_state::{ExtensionHost, HostState},
     install::install_prepared_bundle,
-    uninstall::uninstall_plugin_for_client,
+    uninstall::uninstall_plugin_for_agent,
 };
 use crate::agents::AgentItemKind;
 
@@ -69,10 +67,10 @@ fn refuses_to_take_over_another_packages_skill_even_with_overwrite() {
     let directory = tempdir().unwrap();
     let home = directory.path();
     let first = bundle("first", vec![skill_artifact("foo")]);
-    install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &first, false).unwrap();
 
     let second = bundle("second", vec![skill_artifact("foo")]);
-    let error = install_prepared_bundle(home, &second, &[AgentClient::CodexCli], true).unwrap_err();
+    let error = install_prepared_bundle(home, &second, true).unwrap_err();
     assert_eq!(error.code(), "extension_owned_by_other");
     assert_eq!(
         fs::read_to_string(home.join(".agents/skills/foo/SKILL.md")).unwrap(),
@@ -92,7 +90,7 @@ fn installs_and_uninstalls_a_skill_artifact() {
         }],
     );
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
     assert!(home
         .join(".agents")
         .join("skills")
@@ -106,7 +104,7 @@ fn installs_and_uninstalls_a_skill_artifact() {
         super::host_state::PluginState::Installed
     );
 
-    uninstall_plugin_for_client(home, AgentClient::ChatGpt, "demo").unwrap();
+    uninstall_plugin_for_agent(home, "demo").unwrap();
     assert!(!home.join(".agents").join("skills").join("foo").exists());
     let state = HostState::load(home, ExtensionHost::Codex).unwrap();
     assert!(state.plugins.is_empty());
@@ -132,7 +130,7 @@ fn installs_and_uninstalls_a_hook_artifact() {
         }],
     );
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
     let hooks: serde_json::Value =
         serde_json::from_slice(&fs::read(home.join(".codex").join("hooks.json")).unwrap()).unwrap();
     assert_eq!(
@@ -148,7 +146,7 @@ fn installs_and_uninstalls_a_hook_artifact() {
         .join("hooks.json")
         .is_file());
 
-    uninstall_plugin_for_client(home, AgentClient::CodexCli, "demo").unwrap();
+    uninstall_plugin_for_agent(home, "demo").unwrap();
     let hooks: serde_json::Value =
         serde_json::from_slice(&fs::read(home.join(".codex").join("hooks.json")).unwrap()).unwrap();
     assert!(hooks["hooks"]["SessionStart"]
@@ -176,7 +174,7 @@ fn installs_a_rule_bundle_and_records_its_hash() {
         }],
     );
 
-    install_prepared_bundle(home, &rule, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &rule, false).unwrap();
     assert_eq!(
         fs::read_to_string(home.join(".codex").join("AGENTS.md")).unwrap(),
         "# Rules\n"
@@ -213,7 +211,7 @@ fn installs_and_uninstalls_an_mcp_artifact() {
         }],
     );
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
     let config = fs::read_to_string(home.join(".codex").join("config.toml")).unwrap();
     assert!(config.contains("[mcp_servers.filesystem]"));
     let state = HostState::load(home, ExtensionHost::Codex).unwrap();
@@ -222,7 +220,7 @@ fn installs_and_uninstalls_an_mcp_artifact() {
         super::host_state::PluginArtifact::Mcp { server_name, .. } if server_name == "filesystem"
     )));
 
-    uninstall_plugin_for_client(home, AgentClient::CodexCli, "demo").unwrap();
+    uninstall_plugin_for_agent(home, "demo").unwrap();
     let config = fs::read_to_string(home.join(".codex").join("config.toml")).unwrap();
     assert!(!config.contains("[mcp_servers.filesystem]"));
 }
@@ -252,9 +250,9 @@ fn scan_hides_managed_items_and_shows_one_plugin_row() {
             },
         ],
     );
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
 
-    let items = crate::agents::scan_agent_items(home, AgentClient::CodexCli).items;
+    let items = crate::agents::scan_agent_items(home);
     assert_eq!(
         items
             .iter()
@@ -281,10 +279,10 @@ fn refuses_to_replace_an_unmanaged_skill_without_overwrite() {
         }],
     );
 
-    let error = install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap_err();
+    let error = install_prepared_bundle(home, &demo, false).unwrap_err();
     assert_eq!(error.code(), "extension_target_exists");
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], true).unwrap();
+    install_prepared_bundle(home, &demo, true).unwrap();
     assert_eq!(
         fs::read_to_string(skill_path.join("SKILL.md")).unwrap(),
         "# Managed\n"
@@ -314,12 +312,12 @@ fn uninstalls_an_mcp_modified_by_the_user() {
             files: vec![file("server.json", &manifest)],
         }],
     );
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
     let config_path = home.join(".codex").join("config.toml");
     let config = fs::read_to_string(&config_path).unwrap();
     fs::write(&config_path, config.replace("uvx", "other")).unwrap();
 
-    uninstall_plugin_for_client(home, AgentClient::CodexCli, "demo").unwrap();
+    uninstall_plugin_for_agent(home, "demo").unwrap();
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()
         .plugin("demo")
@@ -352,14 +350,14 @@ fn refuses_to_claim_an_unmanaged_hook_without_overwrite() {
         }],
     );
 
-    let error = install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap_err();
+    let error = install_prepared_bundle(home, &demo, false).unwrap_err();
     assert_eq!(error.code(), "extension_target_exists");
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()
         .plugin("demo")
         .is_none());
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], true).unwrap();
+    install_prepared_bundle(home, &demo, true).unwrap();
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()
         .plugin("demo")
@@ -407,7 +405,7 @@ fn update_removes_artifacts_that_are_no_longer_in_the_plugin() {
             },
         ],
     );
-    install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &first, false).unwrap();
 
     let second = bundle_with_version(
         "demo",
@@ -417,7 +415,7 @@ fn update_removes_artifacts_that_are_no_longer_in_the_plugin() {
             files: vec![file("skills/bar/SKILL.md", "# Bar\n")],
         }],
     );
-    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &second, false).unwrap();
 
     assert!(!home.join(".agents").join("skills").join("foo").exists());
     assert!(home

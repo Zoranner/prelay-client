@@ -1,24 +1,20 @@
 <script setup lang="ts">
 defineOptions({ name: "ExtensionInstallDrawer" });
 
-import { Button, Icon, Loading, Drawer, MultiSelect, Tag } from "@stellar/ui";
-import type { AgentClient, ExtensionCatalogPackage } from "~/types/relay";
+import { Button, Icon, Loading, Drawer, Tag } from "@stellar/ui";
+import type { ExtensionCatalogPackage } from "~/types/relay";
 import McpInstallForm from "~/components/extensions/install/McpForm.vue";
-import {
-  extensionSupportsClient,
-  synchronizeExtensionInstallSelection,
-} from "~/utils/extension/installSelection";
+import { agentDefinition } from "~/utils/agent/client";
 import { mcpPreviewMatchesExtension } from "~/utils/extension/mcpPreview";
 
 const visible = defineModel<boolean>("visible", { default: false });
 const props = defineProps<{
   extension: ExtensionCatalogPackage | null;
-  detectedClients: AgentClient[];
+  agentInstalled: boolean;
 }>();
 const emit = defineEmits<{
-  install: [{ package: ExtensionCatalogPackage; clients: AgentClient[] }];
+  install: [{ package: ExtensionCatalogPackage }];
 }>();
-const selectedClients = ref<AgentClient[]>([]);
 const {
   mcpPreview,
   mcpLoading: mcpPreviewLoading,
@@ -34,7 +30,6 @@ const actionLabel = computed(() =>
         ? "补装"
         : "安装",
 );
-const detected = computed(() => new Set(props.detectedClients));
 const isMcp = computed(() =>
   props.extension?.artifacts.some((artifact) => artifact.kind === "mcp"),
 );
@@ -59,42 +54,15 @@ const transportLabel = computed(() => {
     ? "STDIO"
     : "HTTP";
 });
-const supportedDetectedClients = computed(() => props.detectedClients);
-const selectableClients = computed(() =>
-  supportedDetectedClients.value.filter((client) =>
-    extensionSupportsClient(props.extension?.artifacts ?? [], client),
-  ),
+const canInstall = computed(
+  () =>
+    props.agentInstalled &&
+    Boolean(props.extension) &&
+    (!isMcp.value || Boolean(mcpPreview.value)),
 );
-const clientOptions = computed<
-  { value: AgentClient; label: string; disabled: boolean }[]
->(() => [
-  {
-    value: "codexCli",
-    label: "Codex CLI",
-    disabled:
-      !detected.value.has("codexCli") ||
-      !extensionSupportsClient(props.extension?.artifacts ?? [], "codexCli"),
-  },
-  {
-    value: "chatgpt",
-    label: "ChatGPT",
-    disabled:
-      !detected.value.has("chatgpt") ||
-      !extensionSupportsClient(props.extension?.artifacts ?? [], "chatgpt"),
-  },
-]);
-function selectClients(values: AgentClient[]) {
-  if (!props.extension) return;
-  selectedClients.value = synchronizeExtensionInstallSelection({
-    detected: supportedDetectedClients.value,
-    artifacts: props.extension.artifacts,
-    next: values,
-    previous: selectedClients.value,
-  });
-}
 
 function submitInstall() {
-  if (!props.extension || !selectedClients.value.length) return;
+  if (!props.extension || !canInstall.value) return;
   if (
     isMcp.value &&
     (!mcpPreview.value ||
@@ -102,10 +70,7 @@ function submitInstall() {
   ) {
     return;
   }
-  emit("install", {
-    package: props.extension,
-    clients: [...selectedClients.value],
-  });
+  emit("install", { package: props.extension });
   visible.value = false;
 }
 
@@ -120,17 +85,7 @@ watch(
     ] as const,
   async ([isVisible]) => {
     if (!isVisible) return;
-    const extension = props.extension;
-    selectedClients.value = ["partial", "update"].includes(
-      extension?.installAction ?? "",
-    )
-      ? selectableClients.value.filter((client) =>
-          extension?.installAction === "partial"
-            ? !extension.installedClients.includes(client)
-            : extension?.installedClients.includes(client),
-        )
-      : [...selectableClients.value];
-    await loadInstallPreviews(extension);
+    await loadInstallPreviews(props.extension);
   },
 );
 </script>
@@ -173,13 +128,16 @@ watch(
         </Tag>
       </header>
       <div class="extension-install-drawer__target">
-        <MultiSelect
-          :model-value="selectedClients"
-          :options="clientOptions"
-          label="安装到智能体"
-          placeholder="选择智能体"
-          @update:model-value="selectClients"
-        />
+        <span class="extension-install-drawer__target-label">安装到智能体</span>
+        <div class="extension-install-drawer__target-agent">
+          <span>{{ agentDefinition.label }}</span>
+          <span
+            v-if="!agentInstalled"
+            class="extension-install-drawer__target-hint"
+          >
+            未检测到智能体
+          </span>
+        </div>
       </div>
       <div v-if="isMcp" class="extension-install-drawer__preview">
         <Loading v-if="mcpPreviewLoading" visible text="正在读取 MCP 配置..." />
@@ -196,7 +154,7 @@ watch(
           <Button
             semantic="primary"
             variant="solid"
-            :disabled="!selectedClients.length || (isMcp && !mcpPreview)"
+            :disabled="!canInstall"
             @click="submitInstall"
           >
             {{ actionLabel }}
@@ -219,8 +177,28 @@ watch(
 }
 
 .extension-install-drawer__target {
+  display: flex;
   flex: 0 0 auto;
   min-width: 0;
+  align-items: center;
+  gap: var(--spacing-md);
+}
+
+.extension-install-drawer__target-label {
+  color: var(--st-text-secondary);
+  font-size: var(--text-sm);
+}
+
+.extension-install-drawer__target-agent {
+  display: flex;
+  align-items: baseline;
+  gap: var(--spacing-sm);
+  color: var(--st-text-primary);
+}
+
+.extension-install-drawer__target-hint {
+  color: var(--st-text-muted);
+  font-size: var(--text-sm);
 }
 
 .extension-install-drawer__identity {

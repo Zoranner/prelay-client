@@ -8,8 +8,6 @@ use super::{
     PluginRecord, PluginState, RuleEntry, PLUGIN_SCHEMA_VERSION, RULE_SCHEMA_VERSION,
 };
 
-use crate::agents::AgentClient;
-
 mod migration;
 
 fn write(path: &std::path::Path, contents: &str) {
@@ -204,12 +202,7 @@ fn uninstalling_a_partial_plugin_does_not_remove_an_installed_plugin_skill() {
         .unwrap();
     }
 
-    crate::extensions::uninstall::uninstall_plugin_for_client(
-        home,
-        AgentClient::CodexCli,
-        "installing",
-    )
-    .unwrap();
+    crate::extensions::uninstall::uninstall_plugin_for_agent(home, "installing").unwrap();
 
     assert!(skill_root.join("foo").join("SKILL.md").is_file());
     let state = HostState::load_locked(home, host).unwrap();

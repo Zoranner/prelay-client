@@ -1,24 +1,18 @@
 use std::{collections::BTreeMap, path::Path};
 
-use crate::{agents::AgentClient, relay::client::ClientError};
+use crate::relay::client::ClientError;
 
 use super::{
     host_state::{self, ExtensionHost, HostState, PluginArtifact, PluginState},
     mcp, skills,
 };
 
-pub(crate) fn uninstall_plugin_for_client(
-    home: &Path,
-    client: AgentClient,
-    package: &str,
-) -> Result<(), ClientError> {
-    uninstall_plugin(home, ExtensionHost::from_client(client), package)
+pub(crate) fn uninstall_plugin_for_agent(home: &Path, package: &str) -> Result<(), ClientError> {
+    uninstall_plugin(home, ExtensionHost::Codex, package)
 }
 
 pub(crate) fn uninstall_extension(home: &Path, package: &str) -> Result<(), ClientError> {
-    let clients = crate::agents::installed_agent_clients();
-    let host = ExtensionHost::from_clients(&clients).unwrap_or(ExtensionHost::Codex);
-    uninstall_plugin(home, host, package)
+    uninstall_plugin(home, ExtensionHost::Codex, package)
 }
 
 pub(crate) fn uninstall_plugin(

@@ -4,8 +4,7 @@ use prelay_protocol::CatalogLanguageModelResponse;
 use tempfile::tempdir;
 
 use super::{
-    save_user_settings, test_helpers::assert_no_null_values, AgentConnection, AgentSettings,
-    CodexConnection, CodexSettings,
+    save_user_settings, test_helpers::assert_no_null_values, CodexConnection, CodexSettings,
 };
 
 #[test]
@@ -24,12 +23,7 @@ fn accepts_a_reasoning_effort_declared_by_the_selected_prelay_model() {
         ..Default::default()
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let config: toml::Value =
         toml::from_str(&fs::read_to_string(codex_root.join("config.toml")).unwrap()).unwrap();
@@ -55,12 +49,7 @@ fn rejects_an_unsupported_reasoning_effort_before_writing_files() {
         ..Default::default()
     };
 
-    let error = save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap_err();
+    let error = save_user_settings(directory.path(), &settings, Some(&connection)).unwrap_err();
 
     assert_eq!(error, "推理强度不属于所选模型支持的档位。");
     assert_eq!(
@@ -84,12 +73,7 @@ fn rejects_any_non_empty_reasoning_effort_when_model_has_no_reasoning_efforts() 
         ..Default::default()
     };
 
-    let error = save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap_err();
+    let error = save_user_settings(directory.path(), &settings, Some(&connection)).unwrap_err();
 
     assert_eq!(error, "推理强度不属于所选模型支持的档位。");
     assert_eq!(
@@ -113,12 +97,7 @@ fn empty_reasoning_override_removes_the_config_value() {
         ..Default::default()
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let config: toml::Value =
         toml::from_str(&fs::read_to_string(codex_root.join("config.toml")).unwrap()).unwrap();
@@ -135,12 +114,7 @@ fn saving_generates_desktop_enabled_reasoning_efforts_by_default() {
         ..Default::default()
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let config: toml::Value =
         toml::from_str(&fs::read_to_string(codex_root.join("config.toml")).unwrap()).unwrap();
@@ -177,12 +151,7 @@ fn saving_preserves_existing_desktop_settings() {
         ..Default::default()
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let config: toml::Value =
         toml::from_str(&fs::read_to_string(codex_root.join("config.toml")).unwrap()).unwrap();
@@ -212,12 +181,7 @@ fn saving_writes_feature_defaults_only_when_absent() {
         ..Default::default()
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let config: toml::Value =
         toml::from_str(&fs::read_to_string(codex_root.join("config.toml")).unwrap()).unwrap();
@@ -242,12 +206,7 @@ fn saving_removes_deprecated_config_keys() {
         ..Default::default()
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let config: toml::Value =
         toml::from_str(&fs::read_to_string(codex_root.join("config.toml")).unwrap()).unwrap();

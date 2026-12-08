@@ -5,8 +5,7 @@ use serde_json::json;
 use tempfile::tempdir;
 
 use super::{
-    save_user_settings, test_helpers::assert_no_null_values, AgentConnection, AgentSettings,
-    CodexConnection, CodexSettings,
+    save_user_settings, test_helpers::assert_no_null_values, CodexConnection, CodexSettings,
 };
 
 #[test]
@@ -31,12 +30,7 @@ fn saves_every_prelay_model_alias_to_the_codex_catalog() {
         ..Default::default()
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let catalog: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(codex_root.join("models.json")).unwrap()).unwrap();
@@ -99,11 +93,11 @@ fn copies_supports_search_tool_instead_of_inferring_it_from_web_search() {
 
     save_user_settings(
         directory.path(),
-        &AgentSettings::CodexCli(CodexSettings {
+        &CodexSettings {
             model: Some("plain-search".to_string()),
             ..Default::default()
-        }),
-        Some(&AgentConnection::CodexCli(connection)),
+        },
+        Some(&connection),
     )
     .unwrap();
 
@@ -138,12 +132,12 @@ fn omits_a_default_reasoning_level_that_is_not_supported() {
 
     save_user_settings(
         directory.path(),
-        &AgentSettings::CodexCli(CodexSettings {
+        &CodexSettings {
             model: Some("no-reasoning".to_string()),
             reasoning_effort: None,
             ..Default::default()
-        }),
-        Some(&AgentConnection::CodexCli(connection)),
+        },
+        Some(&connection),
     )
     .unwrap();
 
@@ -184,12 +178,7 @@ fn rejects_a_default_model_that_is_not_mapped_by_the_prelay_endpoint() {
         ..Default::default()
     };
 
-    let error = save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap_err();
+    let error = save_user_settings(directory.path(), &settings, Some(&connection)).unwrap_err();
 
     assert_eq!(error, "默认模型不属于所选接入点。");
     assert!(!codex_root.join("models.json").exists());
@@ -213,12 +202,7 @@ fn failed_catalog_write_does_not_write_config() {
         models: vec![catalog_model("team-flash", "Team Flash")],
     };
 
-    assert!(save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .is_err());
+    assert!(save_user_settings(directory.path(), &settings, Some(&connection),).is_err());
     assert_eq!(
         fs::read_to_string(codex_root.join("config.toml")).unwrap(),
         "model = \"before\"\n"

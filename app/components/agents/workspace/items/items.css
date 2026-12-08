@@ -20,6 +20,9 @@
   flex: 1;
   min-height: 160px;
   place-items: center;
+  border: 1px solid var(--st-border-divider);
+  border-radius: var(--radius-md);
+  background: var(--st-bg-elevated);
 }
 
 .agent-artifact-lines {

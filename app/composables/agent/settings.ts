@@ -1,12 +1,10 @@
 import { useNotification } from "@stellar/ui";
 import type {
-  AgentClient,
-  AgentSettings,
   BootstrapState,
   CatalogLanguageModelResponse,
+  CodexSettings,
   RelayEndpoint,
 } from "~/types/relay";
-import { clientSupportsSettings } from "~/utils/agent/client";
 import {
   catalogLanguageModel,
   codexConnectionFor,
@@ -18,19 +16,17 @@ import { groupEndpointModels } from "~/utils/model/endpoints";
 import { modelCatalogEntry, useModelCatalog } from "~/stores/modelCatalog";
 import {
   codexSettingsPayload,
-  copyAgentClientSettings,
-  createAgentConfiguration,
-  type CodexSettingsDraft,
+  copyCodexSettings,
+  createCodexSettingsDraft,
   type AgentSettingsSaveRequest,
 } from "~/utils/agent/settings";
 import { normalizeReasoningEffort } from "~/utils/model/reasoning";
 
 type AgentSettingsOptions = {
-  activeClient: Readonly<Ref<AgentClient>>;
   bootstrap: Readonly<Ref<BootstrapState | null>>;
   endpoints: Readonly<Ref<RelayEndpoint[]>>;
-  settings: Readonly<Ref<Partial<Record<AgentClient, AgentSettings>>>>;
-  reloadSettings: (client: AgentClient) => Promise<void>;
+  settings: Readonly<Ref<CodexSettings | null>>;
+  reloadSettings: () => Promise<void>;
   save: (request: AgentSettingsSaveRequest) => Promise<unknown>;
 };
 
@@ -90,13 +86,12 @@ export async function saveWithAgentValidation(options: {
 export function useAgentSettings(options: AgentSettingsOptions) {
   const notifications = useNotification();
   const { status: catalogStatus } = useModelCatalog();
-  const configuration = reactive(createAgentConfiguration());
-  const draft = reactive(createAgentConfiguration());
+  const configuration = reactive(createCodexSettingsDraft());
+  const draft = reactive(createCodexSettingsDraft());
   const showSettings = ref(false);
-  const activeSettings = computed(() => draft[options.activeClient.value]);
   const selectedEndpoint = computed(() =>
     options.endpoints.value.find(
-      (endpoint) => endpoint.id === activeSettings.value.endpoint,
+      (endpoint) => endpoint.id === draft.endpoint,
     ),
   );
   function endpointOptionsForClient() {
@@ -122,36 +117,26 @@ export function useAgentSettings(options: AgentSettingsOptions) {
     () => JSON.stringify(draft) !== JSON.stringify(configuration),
   );
 
-  function normalizeCodexDraftReasoning(target: CodexSettingsDraft) {
+  function normalizeDraftReasoning() {
     const selected = modelOptions.value.find(
-      (option) => option.value === target.model,
+      (option) => option.value === draft.model,
     )?.catalogModel;
     if (selected && "reasoning_efforts" in selected) {
-      target.reasoningEffort = normalizeReasoningEffort(
-        target.reasoningEffort,
+      draft.reasoningEffort = normalizeReasoningEffort(
+        draft.reasoningEffort,
         selected,
       );
     }
   }
 
   watch(
-    [
-      () => draft.codexCli.endpoint,
-      () => draft.codexCli.model,
-      () => draft.chatgpt.endpoint,
-      () => draft.chatgpt.model,
-      modelOptions,
-    ],
-    () => {
-      normalizeCodexDraftReasoning(draft.codexCli);
-      normalizeCodexDraftReasoning(draft.chatgpt);
-    },
+    [() => draft.endpoint, () => draft.model, modelOptions],
+    normalizeDraftReasoning,
   );
 
   function open(installed: boolean) {
-    const client = options.activeClient.value;
-    if (!installed || !clientSupportsSettings(client)) return;
-    copyAgentClientSettings(configuration, draft, client);
+    if (!installed) return;
+    copyCodexSettings(configuration, draft);
     showSettings.value = true;
   }
 
@@ -160,8 +145,7 @@ export function useAgentSettings(options: AgentSettingsOptions) {
   }
 
   function discard() {
-    copyAgentClientSettings(configuration, draft, "codexCli");
-    copyAgentClientSettings(configuration, draft, "chatgpt");
+    copyCodexSettings(configuration, draft);
     close();
   }
 
@@ -173,31 +157,22 @@ export function useAgentSettings(options: AgentSettingsOptions) {
   }
 
   async function save() {
-    const client = options.activeClient.value;
     const connection = codexConnection();
     const request: AgentSettingsSaveRequest = {
-      settings:
-        client === "codexCli"
-          ? { client, settings: codexSettingsPayload(draft.codexCli) }
-          : { client, settings: codexSettingsPayload(draft.chatgpt) },
-      connection: connection ? { client, connection } : null,
+      settings: codexSettingsPayload(draft),
+      connection: connection ? { ...connection } : null,
     };
     let savedByValidation = false;
     if (connection?.kind === "prelay") {
       const modelIds = (
         connection as Extract<CodexConnectionDraft, { kind: "prelay" }>
       ).models.map((model) => model.id);
-      const selectedModel =
-        client === "codexCli" ? draft.codexCli.model : draft.chatgpt.model;
       const validationError = await saveWithAgentValidation({
         kind: "prelay",
         status: catalogStatus.value,
-        selectedModel,
+        selectedModel: draft.model,
         endpointModelIds: modelIds,
-        reasoningEffort:
-          client === "codexCli"
-            ? draft.codexCli.reasoningEffort
-            : draft.chatgpt.reasoningEffort,
+        reasoningEffort: draft.reasoningEffort,
         save: async () => {
           await options.save(request);
           savedByValidation = true;
@@ -211,38 +186,35 @@ export function useAgentSettings(options: AgentSettingsOptions) {
       }
     }
     if (!savedByValidation) await options.save(request);
-    copyAgentClientSettings(draft, configuration, client);
+    copyCodexSettings(draft, configuration);
     close();
     notifications.success("设置已保存");
-    void options.reloadSettings(client);
+    void options.reloadSettings();
   }
 
-  function hydrate(value: AgentSettings) {
+  function hydrate(value: CodexSettings) {
     const managementUrl = options.bootstrap.value?.relay_url
       ? managementBaseUrl(options.bootstrap.value.relay_url)
       : null;
-    const { endpointName, baseUrl, ...settings } = value.settings;
-    const target = configuration[value.client];
-    Object.assign(target, settings);
-    Object.assign(target.features, value.settings.features);
+    const { endpointName, baseUrl, features, ...settings } = value;
+    Object.assign(configuration, settings);
+    configuration.features = { ...configuration.features, ...features };
     const endpoint =
       managementUrl && baseUrl && normalizeBaseUrl(baseUrl) === managementUrl
         ? options.endpoints.value.find((item) => item.name === endpointName)
         : undefined;
-    target.endpoint = endpoint?.id ?? "";
-    copyAgentClientSettings(configuration, draft, value.client);
+    configuration.endpoint = endpoint?.id ?? "";
+    copyCodexSettings(configuration, draft);
   }
 
   watch(
     [
-      () => options.settings.value.codexCli,
-      () => options.settings.value.chatgpt,
+      () => options.settings.value,
       () => options.endpoints.value,
       () => options.bootstrap.value?.relay_url,
     ],
-    ([codexCli, chatgpt]) => {
-      if (codexCli) hydrate(codexCli);
-      if (chatgpt) hydrate(chatgpt);
+    ([settings]) => {
+      if (settings) hydrate(settings);
     },
     { immediate: true },
   );

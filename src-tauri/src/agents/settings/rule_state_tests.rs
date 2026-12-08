@@ -2,7 +2,7 @@ use std::fs;
 
 use tempfile::tempdir;
 
-use super::{save_user_settings, AgentSettings, CodexSettings};
+use super::{save_user_settings, CodexSettings};
 use crate::extensions::{
     host_state::{
         hash_bytes, write_rules, ExtensionHost, HostState, PluginState, RuleEntry, RuleState,
@@ -33,10 +33,10 @@ fn settings_save_does_not_write_or_clear_managed_rules() {
 
     save_user_settings(
         directory.path(),
-        &AgentSettings::CodexCli(CodexSettings {
+        &CodexSettings {
             rules: Some("user rule".to_string()),
             ..Default::default()
-        }),
+        },
         None,
     )
     .unwrap();

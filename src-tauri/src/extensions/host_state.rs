@@ -6,7 +6,7 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-use crate::{agents::AgentClient, relay::client::ClientError};
+use crate::relay::client::ClientError;
 
 use super::atomic_write;
 
@@ -27,19 +27,6 @@ pub(crate) enum ExtensionHost {
 
 impl ExtensionHost {
     pub(crate) const ALL: [Self; 1] = [Self::Codex];
-
-    pub(crate) fn from_client(client: AgentClient) -> Self {
-        match client {
-            AgentClient::CodexCli | AgentClient::ChatGpt => Self::Codex,
-        }
-    }
-
-    /// 所有入口必须落在同一个宿主；空客户端或跨宿主时返回 None。
-    pub(crate) fn from_clients(clients: &[AgentClient]) -> Option<Self> {
-        let mut hosts = clients.iter().map(|client| Self::from_client(*client));
-        let first = hosts.next()?;
-        hosts.all(|host| host == first).then_some(first)
-    }
 
     pub(crate) fn key(self) -> &'static str {
         match self {

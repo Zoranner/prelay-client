@@ -10,7 +10,6 @@ const source = (path: string) =>
 test("智能体页面只编排路由级状态，展示和设置由领域组件承担", () => {
   const page = source("pages/agents.vue");
   const shell = source("components/dashboard/frame/Shell.vue");
-  const sidebar = source("components/agents/workspace/Sidebar.vue");
   const clientContent = source("components/agents/workspace/Content.vue");
   const extensionsPage = source("pages/extensions.vue");
   const selection = source("composables/agent/pageSelection.ts");
@@ -22,52 +21,46 @@ test("智能体页面只编排路由级状态，展示和设置由领域组件�
   );
   expect(page).toContain('title="智能体"');
   expect(page).toContain("availableSectionOptions");
-  expect(page).toContain("AgentSidebar");
-  expect(page).toContain("AgentClientContent");
+  expect(page).not.toContain("AgentSidebar");
+  expect(page).toContain("AgentWorkspaceContent");
   expect(page).not.toContain("ExtensionLibraryContent");
   expect(page).toContain("AgentSettingsDrawer");
+  expect(page).toContain('aria-label="配置"');
+  expect(page).toContain('@click="openSettings(agentInstalled)"');
   expect(shell).toContain(
     '{ label: "扩展", path: "/extensions", icon: "ph:storefront" }',
   );
   expect(extensionsPage).toContain("<ExtensionCatalogTable");
   expect(extensionsPage).toContain("<ExtensionInstallDrawer");
   expect(extensionsPage).toContain("<ExtensionDetailDrawer");
-  expect(sidebar).toContain("agent-client-list");
-  expect(sidebar).toContain("AgentClientIcon");
-  expect(sidebar).not.toContain("agent-client-icon--monochrome");
   expect(clientContent).toContain("@update:model-value");
   expect(clientContent).toContain("activeSection === 'plugin'");
   expect(clientContent).toContain("AgentHookList");
   expect(clientContent).not.toContain("showItemStatus");
+  expect(clientContent).toContain("agent-identity");
+  expect(clientContent).not.toContain('aria-label="配置"');
   expect(extensionsPage).toContain("@update:model-value");
   expect(extensionsPage).toContain("<ExtensionCatalogTable");
   expect(selection).toContain("agentSectionOptions");
   expect(selection).toContain("AgentSectionOption");
   expect(clientContent).not.toContain('icon="ph:gear-six"');
   expect(drawer).toContain("CodexSettingsForm");
-  expect(drawer).toContain("ChatGptSettingsForm");
   expect(drawer).not.toContain("OpenCodeSettingsForm");
   expect(drawer).not.toContain("ClaudeCodeSettingsForm");
   expect(installDrawer).not.toContain("claudeCode");
   expect(drawer).toContain("agent-settings-form");
 });
 
-test("进入智能体页面时默认选中客户端列表第一项", () => {
+test("智能体页面只保留分区选择，不再维护客户端列表", () => {
   const selection = source("composables/agent/pageSelection.ts");
 
   expect(selection).toContain(
-    'const initialClient = agentClients.value[0]?.client ?? "chatgpt";',
+    'const activeSection = ref<AgentSection>("rules")',
   );
-  expect(selection).toContain(
-    "const activeClient = ref<AgentClient>(initialClient);",
-  );
-  expect(selection).toContain(
-    'const fallback = agentClients.value[0]?.client ?? "chatgpt";',
-  );
+  expect(selection).not.toContain("activeClient");
+  expect(selection).not.toContain("agentClients");
+  expect(selection).not.toContain("sortAgentClients");
   expect(selection).not.toContain("AgentWorkspace");
-  expect(selection).not.toContain(
-    'const fallback =\n        clientStatuses.value.find((status) => status.installed)?.client ??\n        "codexCli";',
-  );
 });
 
 test("接入点目录或服务地址晚于本机配置返回时重新反推智能体接入点", () => {
@@ -75,17 +68,30 @@ test("接入点目录或服务地址晚于本机配置返回时重新反推智�
 
   expect(settings).toContain("endpointOptionsForClient");
   expect(settings).toContain("watch(");
-  expect(settings).toContain("if (codexCli) hydrate(codexCli);");
-  expect(settings).toContain("if (chatgpt) hydrate(chatgpt);");
+  expect(settings).toContain("if (settings) hydrate(settings);");
+  expect(settings).toContain("() => options.settings.value");
   expect(settings).not.toContain("openCode");
 });
 
-test("智能体刷新按钮是带图标的主操作并保留加载反馈", () => {
+test("智能体配置是主操作，刷新保留加载反馈", () => {
   const page = source("pages/agents.vue");
+  const headerActions =
+    page.match(/<template #header-actions>[\s\S]*?<\/template>/)?.[0] ?? "";
+  const buttons = headerActions.split("<Button").slice(1);
+  const refreshButton =
+    buttons.find((block) => block.includes('aria-label="刷新"')) ?? "";
+  const settingsButton =
+    buttons.find((block) => block.includes('aria-label="配置"')) ?? "";
 
-  expect(page).toMatch(
-    /<Button[\s\S]*semantic="primary"[\s\S]*variant="solid"[\s\S]*icon="ph:arrows-clockwise"[\s\S]*:disabled="clientStatusesLoading"[\s\S]*@click="refreshAgentClients"/,
-  );
+  expect(settingsButton).toContain('semantic="primary"');
+  expect(settingsButton).toContain('variant="solid"');
+  expect(settingsButton).toContain('icon="ph:sliders-horizontal"');
+  expect(settingsButton).toContain('@click="openSettings(agentInstalled)"');
+  expect(refreshButton).not.toContain('semantic="primary"');
+  expect(refreshButton).not.toContain('variant="solid"');
+  expect(refreshButton).not.toContain("icon=");
+  expect(refreshButton).toContain(':disabled="statusLoading"');
+  expect(refreshButton).toContain('@click="refreshAgentClients"');
 });
 
 test("规则区只渲染预览，不再提供编辑入口", () => {
@@ -103,7 +109,7 @@ test("规则区只渲染预览，不再提供编辑入口", () => {
 });
 
 test("Codex 设置表单独立承载连接、执行和运行环境字段", () => {
-  const form = source("components/agents/settings/forms/Codex.vue");
+  const form = source("components/agents/settings/CodexForm.vue");
 
   expect(form).toContain("defineModel<CodexSettingsDraft>");
   expect(form).toContain("模型与接入");

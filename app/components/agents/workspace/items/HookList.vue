@@ -75,7 +75,12 @@ const groups = computed(() => {
       </section>
     </div>
     <div v-else class="agent-empty-state">
-      <EmptyState size="small" icon="ph:webhooks-logo" title="暂无 Hook" />
+      <EmptyState
+        size="small"
+        icon="ph:tray"
+        title="暂无 Hook"
+        description="当前没有已安装的 Hook"
+      />
     </div>
   </div>
 </template>

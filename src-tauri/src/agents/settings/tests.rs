@@ -2,16 +2,11 @@ use std::fs;
 
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::test_helpers::catalog_model;
-use super::{
-    read_user_settings, save_user_settings, AgentConnection, AgentSettings, ChatGptSettings,
-    CodexConnection, CodexSettings,
-};
+use super::{read_user_settings, save_user_settings, CodexConnection, CodexSettings};
 
 #[test]
-fn chatgpt_settings_read_and_write_the_codex_configuration() {
+fn settings_read_and_write_the_codex_configuration() {
     let directory = tempdir().unwrap();
     let codex_root = directory.path().join(".codex");
     fs::create_dir_all(&codex_root).unwrap();
@@ -21,21 +16,15 @@ fn chatgpt_settings_read_and_write_the_codex_configuration() {
     )
     .unwrap();
 
-    let settings = read_user_settings(directory.path(), AgentClient::ChatGpt);
-    assert!(matches!(
-        settings,
-        AgentSettings::ChatGpt(ChatGptSettings(CodexSettings {
-            model: Some(ref model),
-            ..
-        })) if model == "initial-model"
-    ));
+    let settings = read_user_settings(directory.path());
+    assert_eq!(settings.model.as_deref(), Some("initial-model"));
 
     save_user_settings(
         directory.path(),
-        &AgentSettings::ChatGpt(ChatGptSettings(CodexSettings {
+        &CodexSettings {
             model: Some("chatgpt-model".to_string()),
             ..Default::default()
-        })),
+        },
         None,
     )
     .unwrap();
@@ -79,7 +68,7 @@ sandbox = "unelevated"
     )
     .unwrap();
 
-    let settings = read_user_settings(directory.path(), AgentClient::CodexCli);
+    let settings = read_user_settings(directory.path());
     let connection = CodexConnection::Prelay {
         endpoint_id: "endpoint-id".to_string(),
         endpoint_name: "Prelay".to_string(),
@@ -88,12 +77,7 @@ sandbox = "unelevated"
         models: Vec::new(),
     };
 
-    save_user_settings(
-        directory.path(),
-        &settings,
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let saved = fs::read_to_string(codex_root.join("config.toml")).unwrap();
     let config: toml::Value = toml::from_str(&saved).unwrap();
@@ -130,14 +114,7 @@ fn reports_no_change_when_the_same_connection_is_saved_twice() {
         endpoint_token: "endpoint-token".to_string(),
         models: vec![catalog_model("team-flash", "Team Flash")],
     };
-    let save = || {
-        save_user_settings(
-            directory.path(),
-            &AgentSettings::CodexCli(settings.clone()),
-            Some(&AgentConnection::CodexCli(connection.clone())),
-        )
-        .unwrap()
-    };
+    let save = || save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     assert!(save(), "首次保存应写入配置");
     assert!(!save(), "内容一致时不应再改写配置");
@@ -162,16 +139,10 @@ fn clears_the_codex_connection_without_touching_other_settings() {
         endpoint_token: "endpoint-token".to_string(),
         models: vec![catalog_model("team-flash", "Team Flash")],
     };
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings.clone()),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
     assert!(codex_root.join("models.json").exists());
 
-    let changed =
-        save_user_settings(directory.path(), &AgentSettings::CodexCli(settings), None).unwrap();
+    let changed = save_user_settings(directory.path(), &settings, None).unwrap();
 
     let config: toml::Value =
         toml::from_str(&fs::read_to_string(codex_root.join("config.toml")).unwrap()).unwrap();
@@ -189,20 +160,13 @@ fn clears_the_codex_connection_without_touching_other_settings() {
 }
 
 fn console_payload(
-    client: &str,
     settings: serde_json::Value,
     connection: serde_json::Value,
-) -> (AgentSettings, AgentConnection) {
-    let settings = serde_json::from_value(serde_json::json!({
-        "client": client,
-        "settings": settings,
-    }))
-    .unwrap_or_else(|error| panic!("{client} settings payload does not deserialize: {error}"));
-    let connection = serde_json::from_value(serde_json::json!({
-        "client": client,
-        "connection": connection,
-    }))
-    .unwrap_or_else(|error| panic!("{client} connection payload does not deserialize: {error}"));
+) -> (CodexSettings, CodexConnection) {
+    let settings = serde_json::from_value(settings)
+        .unwrap_or_else(|error| panic!("settings payload does not deserialize: {error}"));
+    let connection = serde_json::from_value(connection)
+        .unwrap_or_else(|error| panic!("connection payload does not deserialize: {error}"));
     (settings, connection)
 }
 
@@ -235,20 +199,9 @@ fn deserializes_the_settings_save_payload_sent_by_the_desktop_console() {
         "relayUrl": "https://relay.example.test",
         "models": [],
     });
-    let (settings, connection) =
-        console_payload("codexCli", codex_settings.clone(), codex_connection.clone());
-    assert!(matches!(settings, AgentSettings::CodexCli(_)));
-    assert!(matches!(
-        connection,
-        AgentConnection::CodexCli(CodexConnection::Prelay { .. })
-    ));
-
-    let (settings, connection) = console_payload("chatgpt", codex_settings, codex_connection);
-    assert!(matches!(settings, AgentSettings::ChatGpt(_)));
-    assert!(matches!(
-        connection,
-        AgentConnection::ChatGpt(CodexConnection::Prelay { .. })
-    ));
+    let (settings, connection) = console_payload(codex_settings, codex_connection);
+    assert_eq!(settings.model.as_deref(), Some("gpt-5-codex"));
+    assert!(matches!(connection, CodexConnection::Prelay { .. }));
 }
 
 #[test]
@@ -279,12 +232,7 @@ fn saves_auto_compact_limits_from_the_selected_model() {
         .expect("catalog model")],
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let saved = fs::read_to_string(codex_root.join("config.toml")).unwrap();
     let config: toml::Value = toml::from_str(&saved).unwrap();
@@ -319,12 +267,7 @@ fn uses_the_catalog_effective_context_percent_for_the_auto_compact_limit() {
         .expect("catalog model")],
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let saved = fs::read_to_string(codex_root.join("config.toml")).unwrap();
     let config: toml::Value = toml::from_str(&saved).unwrap();
@@ -362,12 +305,7 @@ fn removes_auto_compact_limits_when_the_model_window_is_unknown() {
         .expect("catalog model")],
     };
 
-    save_user_settings(
-        directory.path(),
-        &AgentSettings::CodexCli(settings),
-        Some(&AgentConnection::CodexCli(connection)),
-    )
-    .unwrap();
+    save_user_settings(directory.path(), &settings, Some(&connection)).unwrap();
 
     let saved = fs::read_to_string(codex_root.join("config.toml")).unwrap();
     let config: toml::Value = toml::from_str(&saved).unwrap();

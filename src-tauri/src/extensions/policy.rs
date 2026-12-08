@@ -12,9 +12,7 @@ use super::{
     skills,
 };
 use crate::{
-    agents::{installed_agent_clients, AgentClient},
-    identity::registration::authenticated_api,
-    relay::client::ClientError,
+    agents::agent_installed, identity::registration::authenticated_api, relay::client::ClientError,
     NativeState,
 };
 
@@ -57,20 +55,20 @@ pub(crate) fn plan(
     home: &Path,
     host: ExtensionHost,
     packages: &[ExtensionPackage],
-    clients: &[AgentClient],
+    installed: bool,
 ) -> Result<PolicyPlan, ClientError> {
     let state = HostState::load(home, host)?;
     let mut plan = PolicyPlan::default();
     for package in packages {
         match package.policy {
             ExtensionPolicy::Normal => {
-                plan_normal(home, &state, package, clients, &mut plan)?;
+                plan_normal(home, &state, package, installed, &mut plan)?;
             }
             ExtensionPolicy::Deprecated => {
                 plan_deprecated(&state, package, &mut plan);
             }
             ExtensionPolicy::Required => {
-                plan_required(home, &state, package, clients, &mut plan)?;
+                plan_required(home, &state, package, installed, &mut plan)?;
             }
         }
     }
@@ -144,17 +142,17 @@ fn plan_required(
     home: &Path,
     state: &HostState,
     package: &ExtensionPackage,
-    clients: &[AgentClient],
+    installed: bool,
     plan: &mut PolicyPlan,
 ) -> Result<(), ClientError> {
-    plan_install_if_needed(home, state, package, clients, plan)
+    plan_install_if_needed(home, state, package, installed, plan)
 }
 
 fn plan_normal(
     home: &Path,
     state: &HostState,
     package: &ExtensionPackage,
-    clients: &[AgentClient],
+    installed: bool,
     plan: &mut PolicyPlan,
 ) -> Result<(), ClientError> {
     if state
@@ -179,14 +177,14 @@ fn plan_normal(
         plan.auto_uninstall.push(package.name.clone());
         return Ok(());
     }
-    plan_install_if_needed(home, state, package, clients, plan)
+    plan_install_if_needed(home, state, package, installed, plan)
 }
 
 fn plan_install_if_needed(
     home: &Path,
     state: &HostState,
     package: &ExtensionPackage,
-    clients: &[AgentClient],
+    installed: bool,
     plan: &mut PolicyPlan,
 ) -> Result<(), ClientError> {
     if state.is_conflicted(&package.name) {
@@ -197,10 +195,10 @@ fn plan_install_if_needed(
         });
         return Ok(());
     }
-    if clients.is_empty() {
+    if !installed {
         plan.skip.push(PolicySkip {
             name: package.name.clone(),
-            reason: "no-client".to_string(),
+            reason: "not-installed".to_string(),
         });
         return Ok(());
     }
@@ -315,8 +313,7 @@ async fn reconcile_locked(
         state.extension_sync.set(name, phase);
         progress(name, phase);
     };
-    let clients = installed_agent_clients();
-    let host = ExtensionHost::from_clients(&clients).unwrap_or(ExtensionHost::Codex);
+    let host = ExtensionHost::Codex;
     let summaries: Vec<ExtensionSummary> = {
         let client = authenticated_api(state).await?;
         load_summaries(&client, CatalogKind::Plugin).await?
@@ -331,12 +328,12 @@ async fn reconcile_locked(
             catalog_kind: summary.catalog_kind.unwrap_or(CatalogKind::Plugin),
             artifacts: summary.artifacts.clone(),
             install_action: Default::default(),
-            installed_clients: Vec::new(),
+            installed: false,
             policy: summary.policy,
             sync_phase: None,
         })
         .collect::<Vec<_>>();
-    let planned = plan(home, host, &packages, &clients)?;
+    let planned = plan(home, host, &packages, agent_installed())?;
     for name in &planned.auto_uninstall {
         emit(name, SyncPhase::Queued);
     }
@@ -375,7 +372,7 @@ async fn reconcile_locked(
         .auto_install
         .iter()
         .filter(|package| bundles.contains_key(&package.name));
-    install_phase(home, installable, &clients, &bundles, &mut outcome, &emit);
+    install_phase(home, installable, &bundles, &mut outcome, &emit);
     outcome
         .failed
         .sort_by(|left, right| left.name.cmp(&right.name));

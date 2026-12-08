@@ -1,24 +1,22 @@
 <script setup lang="ts">
 import { Button } from "@stellar/ui";
-import type { AgentClient } from "~/types/relay";
-import AgentClientContent from "~/components/agents/workspace/Content.vue";
+import AgentWorkspaceContent from "~/components/agents/workspace/Content.vue";
 import AgentSettingsDrawer from "~/components/agents/settings/Drawer.vue";
-import AgentSidebar from "~/components/agents/workspace/Sidebar.vue";
 import PanelSection from "~/components/shell/layout/PanelSection.vue";
 
 const workspace = useAgentWorkspace();
 const {
-  clientStatusesLoaded,
-  clientStatusesLoading,
+  status: agentStatus,
+  statusLoaded,
+  statusLoading,
+  refreshAgentStatus,
+  refreshAgent,
+  reloadSettings,
   settings: cachedAgentSettings,
 } = workspace;
 const selection = useAgentPageSelection(workspace);
 const {
-  activateClient,
-  activeClient,
-  activeClientDetected,
   activeSection,
-  agentClients,
   availableSectionOptions,
   isAgentContentLoading,
   sectionItems,
@@ -32,12 +30,14 @@ const {
 } = pageData;
 const { pending: agentsPending, invokeLocalCommand } = useLocalCommand();
 const pending = computed(() => agentsPending.value || pagePending.value);
+const agentInstalled = computed(
+  () => statusLoaded.value && Boolean(agentStatus.value?.installed),
+);
 
 const agentSettings = useAgentSettings({
-  activeClient,
   bootstrap,
   endpoints,
-  reloadSettings: workspace.reloadSettings,
+  reloadSettings,
   save: (request) => invokeLocalCommand("agent_settings_save", request),
   settings: cachedAgentSettings,
 });
@@ -53,26 +53,15 @@ const {
   save: saveAgentSettings,
   showSettings,
 } = agentSettings;
-const activeRules = computed(
-  () => agentConfiguration[activeClient.value].rules,
-);
+const activeRules = computed(() => agentConfiguration.rules);
 const itemActions = useAgentItemActions({
-  client: activeClient,
-  refreshClient: workspace.refreshClient,
+  refreshAgent,
   remove: (request) => invokeLocalCommand("agents_remove", request),
 });
 
 const workspaceExit = useWorkspaceExitGuard();
 type ExitRegistration = ReturnType<typeof workspaceExit.register>;
 let settingsExitRegistration: ExitRegistration | undefined;
-
-async function selectClient(client: AgentClient) {
-  if (showSettings.value && settingsExitRegistration) {
-    const canSwitch = await settingsExitRegistration.requestExit();
-    if (!canSwitch) return;
-  }
-  activateClient(client);
-}
 
 function requestCloseSettings() {
   if (settingsExitRegistration) {
@@ -95,13 +84,22 @@ async function saveSettings() {
   }
 }
 
-function refreshAgentClients() {
-  void workspace.refreshClientStatuses();
+async function refreshAgentClients() {
+  const status = await refreshAgentStatus();
+  if (status?.installed) await refreshAgent();
 }
 
 onMounted(() => {
   void loadAgentPage();
 });
+
+watch(
+  [statusLoaded, agentInstalled],
+  ([loaded, installed]) => {
+    if (loaded && installed) void refreshAgent();
+  },
+  { immediate: true },
+);
 
 watch(showSettings, (visible) => {
   if (!visible) {
@@ -126,34 +124,36 @@ onBeforeUnmount(() => {
     <PanelSection title="智能体">
       <template #header-actions>
         <Button
-          semantic="primary"
-          variant="solid"
-          icon="ph:arrows-clockwise"
-          :disabled="clientStatusesLoading"
+          :disabled="statusLoading"
           aria-label="刷新"
           title="刷新"
           @click="refreshAgentClients"
         >
-          {{ clientStatusesLoading ? "刷新中..." : "刷新" }}
+          {{ statusLoading ? "刷新中..." : "刷新" }}
+        </Button>
+        <Button
+          semantic="primary"
+          variant="solid"
+          icon="ph:sliders-horizontal"
+          :disabled="!agentInstalled"
+          aria-label="配置"
+          title="配置"
+          @click="openSettings(agentInstalled)"
+        >
+          配置
         </Button>
       </template>
       <div class="agent-content">
-        <AgentSidebar
-          :active-client="activeClient"
-          :clients="agentClients"
-          :status-loading="clientStatusesLoading"
-          @select-client="selectClient"
-        />
-        <AgentClientContent
+        <AgentWorkspaceContent
           v-model:active-section="activeSection"
           :rules="activeRules"
-          :client-content-loading="isAgentContentLoading(activeClient)"
-          :client-installed="activeClientDetected"
-          :client-statuses-loaded="clientStatusesLoaded"
+          :content-loading="isAgentContentLoading()"
+          :agent-installed="agentInstalled"
+          :status-loaded="statusLoaded"
+          :status="agentStatus"
           :item-pending="pending"
           :section-items="sectionItems"
           :section-options="availableSectionOptions"
-          @open-settings="openSettings(activeClientDetected)"
           @uninstall="itemActions.uninstall"
         />
       </div>
@@ -162,7 +162,6 @@ onBeforeUnmount(() => {
   <AgentSettingsDrawer
     :visible="showSettings"
     v-model:draft="settingsDraft"
-    :active-client="activeClient"
     :blocked="pending || settingsDirty"
     :endpoint-options="endpointOptions"
     :model-options="modelOptions"

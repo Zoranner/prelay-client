@@ -2,13 +2,12 @@
 defineOptions({ name: "ExtensionsPage" });
 
 import { Button, RadioGroup } from "@stellar/ui";
-import type { AgentClient, ExtensionCatalogKind } from "~/types/relay";
+import type { ExtensionCatalogKind } from "~/types/relay";
 import ExtensionCatalogTable from "~/components/extensions/CatalogTable.vue";
 import ExtensionDetailDrawer from "~/components/extensions/DetailDrawer.vue";
 import ExtensionInstallDrawer from "~/components/extensions/install/Drawer.vue";
 import PanelSection from "~/components/shell/layout/PanelSection.vue";
 import { useRelayStore } from "~/stores/relay";
-import { sortAgentClients } from "~/utils/agent/client";
 
 const { bootstrap } = useRelayStore();
 const agentWorkspace = useAgentWorkspace();
@@ -34,17 +33,10 @@ const sectionOptions: Array<{
   icon: string;
 }> = [
   { value: "rule", label: "规则", icon: "ph:notebook" },
-  { value: "plugin", label: "插件", icon: "ph:puzzle-piece" },
+  { value: "plugin", label: "插件", icon: "ph:package" },
 ];
-const detectedClients = computed<AgentClient[]>(() =>
-  sortAgentClients(
-    agentWorkspace.clientStatuses.value.map(({ client, installed }) => ({
-      client,
-      installed,
-    })),
-  )
-    .filter(({ installed }) => installed)
-    .map(({ client }) => client),
+const agentInstalled = computed(
+  () => Boolean(agentWorkspace.status.value?.installed),
 );
 
 function updateSection(value: string | number | boolean | null) {
@@ -58,7 +50,7 @@ async function refreshExtensionsPage() {
     await Promise.all([
       refreshExtensions("rule"),
       refreshExtensions("plugin"),
-      agentWorkspace.refreshClientStatuses(),
+      agentWorkspace.refreshAgentStatus(),
     ]);
   } catch {
     // 目录读取失败由列表空态和管理接口状态呈现。
@@ -74,7 +66,7 @@ async function installExtensionFromPage(
 
 onMounted(() => {
   // 安装目标来自本机检测结果，进入扩展页面时重新确认已安装客户端。
-  void agentWorkspace.refreshClientStatuses();
+  void agentWorkspace.refreshAgentStatus();
 });
 </script>
 
@@ -119,7 +111,7 @@ onMounted(() => {
     <ExtensionInstallDrawer
       v-model:visible="showExtensionInstall"
       :extension="selectedExtension"
-      :detected-clients="detectedClients"
+      :agent-installed="agentInstalled"
       @install="installExtensionFromPage"
     />
   </main>

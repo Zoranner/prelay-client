@@ -1,14 +1,12 @@
-mod chatgpt;
-pub(crate) mod codex_cli;
+pub(crate) mod codex;
 
 use std::path::{Path, PathBuf};
 
-use super::{AgentClient, AgentItem, AgentItemKind};
+use super::{AgentInstallation, AgentItem, AgentItemKind};
 
 pub trait AgentIntegration: Sync {
-    fn is_installed(&self) -> bool;
+    fn installations(&self) -> Vec<AgentInstallation>;
     fn scan(&self, home: &Path) -> Vec<AgentItem>;
-    fn version(&self) -> Option<String>;
     fn rule_target(&self, home: &Path) -> Option<PathBuf>;
     fn skill_target_root(&self, home: &Path) -> Option<PathBuf>;
     fn uninstall(
@@ -20,9 +18,6 @@ pub trait AgentIntegration: Sync {
     ) -> Result<(), String>;
 }
 
-pub fn integration(client: AgentClient) -> &'static dyn AgentIntegration {
-    match client {
-        AgentClient::CodexCli => &codex_cli::CODEX_CLI,
-        AgentClient::ChatGpt => &chatgpt::CHATGPT,
-    }
+pub fn integration() -> &'static dyn AgentIntegration {
+    &codex::CODEX
 }

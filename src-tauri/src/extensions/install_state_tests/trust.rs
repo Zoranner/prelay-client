@@ -4,12 +4,10 @@ use prelay_protocol::{ExtensionArtifact, ExtensionKind};
 use serde_json::json;
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::super::{
     host_state::{ExtensionHost, HostState},
     install::install_prepared_bundle,
-    uninstall::uninstall_plugin_for_client,
+    uninstall::uninstall_plugin_for_agent,
 };
 use super::{bundle, bundle_with_identity, file};
 
@@ -74,7 +72,7 @@ fn trusts_only_prelay_managed_hooks_and_removes_trust_on_uninstall() {
         }],
     );
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
     let managed_key = format!("{}:session_start:0:1", hooks_path.display());
     let entries = trust_entries(home);
     assert_eq!(entries.get(&user_key), Some(&"sha256:user".to_string()));
@@ -82,7 +80,7 @@ fn trusts_only_prelay_managed_hooks_and_removes_trust_on_uninstall() {
         .get(&managed_key)
         .is_some_and(|hash| hash.starts_with("sha256:") && hash != "sha256:user"));
 
-    uninstall_plugin_for_client(home, AgentClient::CodexCli, "demo").unwrap();
+    uninstall_plugin_for_agent(home, "demo").unwrap();
     let entries = trust_entries(home);
     assert_eq!(entries.get(&user_key), Some(&"sha256:user".to_string()));
     assert!(!entries.contains_key(&managed_key));
@@ -127,15 +125,15 @@ fn rewrites_prelay_trust_when_uninstalling_moves_another_hook_index() {
         }],
     );
 
-    install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
-    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &first, false).unwrap();
+    install_prepared_bundle(home, &second, false).unwrap();
     let hooks_path = home.join(".codex").join("hooks.json");
     let first_key = format!("{}:session_start:0:0", hooks_path.display());
     let second_old_key = format!("{}:session_start:0:1", hooks_path.display());
     assert!(trust_entries(home).contains_key(&first_key));
     assert!(trust_entries(home).contains_key(&second_old_key));
 
-    uninstall_plugin_for_client(home, AgentClient::CodexCli, "first").unwrap();
+    uninstall_plugin_for_agent(home, "first").unwrap();
     let second_new_key = format!("{}:session_start:0:0", hooks_path.display());
     let entries = trust_entries(home);
     assert!(!entries.contains_key(&second_old_key));
@@ -167,7 +165,7 @@ fn preserves_a_user_disabled_prelay_hook_when_refreshing_trust() {
             files: vec![file("hooks/hooks.json", &manifest)],
         }],
     );
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
 
     let hooks_path = home.join(".codex").join("hooks.json");
     let key = format!("{}:session_start:0:0", hooks_path.display());
@@ -179,7 +177,7 @@ fn preserves_a_user_disabled_prelay_hook_when_refreshing_trust() {
     document["hooks"]["state"][key.as_str()]["enabled"] = toml_edit::value(false);
     fs::write(&config_path, document.to_string()).unwrap();
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
     let document: toml::Value = toml::from_str(&fs::read_to_string(&config_path).unwrap()).unwrap();
     assert_eq!(
         document["hooks"]["state"][key.as_str()]["enabled"].as_bool(),

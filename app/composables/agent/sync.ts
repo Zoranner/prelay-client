@@ -1,13 +1,11 @@
 import { useNotification } from "@stellar/ui";
 import type {
-  AgentClient,
-  AgentClientStatus,
-  AgentSettings,
+  AgentStatus,
   CodexSettings,
   RelayEndpoint,
 } from "~/types/relay";
 import { codexConnectionFor } from "~/utils/agent/connections";
-import { agentClientDefinitions } from "~/utils/agent/client";
+import { agentDefinition } from "~/utils/agent/client";
 import { modelCatalogEntry, useModelCatalog } from "~/stores/modelCatalog";
 import { normalizeReasoningEffort } from "~/utils/model/reasoning";
 import {
@@ -16,7 +14,7 @@ import {
   linkedEndpoint,
   type AgentEndpointLinks,
 } from "~/utils/agent/sync";
-import { useAgentClientStatus } from "~/composables/agent/clientStatus";
+import { useAgentStatus } from "~/composables/agent/status";
 import { useLocalCommand } from "~/composables/command/local";
 import { useRelayCommand } from "~/composables/command/relay";
 import { useRelayStore } from "~/stores/relay";
@@ -25,117 +23,92 @@ export type AgentRewriteStatus =
   "synced" | "unchanged" | "missing_endpoint" | "not_linked" | "skipped";
 
 export type AgentSyncOutcome = {
-  client: AgentClient;
   status: AgentRewriteStatus;
   fallback?: { from: string; to: string };
 };
 
-/** Codex CLI 与 ChatGPT 共用一份宿主配置，所以按宿主对账，只写一次。 */
-const SYNC_HOSTS: AgentClient[] = ["codexCli"];
-
-let pendingSync: Promise<AgentSyncOutcome[]> | null = null;
+let pendingSync: Promise<AgentSyncOutcome> | null = null;
 
 /** 智能体页读取设置前先等对账落盘，避免读到旧副本再写回去。 */
 export function waitForAgentSync() {
-  return pendingSync ?? Promise.resolve([]);
-}
-
-function clientLabel(client: AgentClient) {
-  return (
-    agentClientDefinitions.find((definition) => definition.client === client)
-      ?.label ?? client
-  );
+  return pendingSync ?? Promise.resolve();
 }
 
 export function useAgentSync() {
   const notifications = useNotification();
   const { invokeCommand } = useRelayCommand();
   const { invokeLocalCommand } = useLocalCommand();
-  const { refreshClientStatuses } = useAgentClientStatus();
+  const { refreshAgentStatus } = useAgentStatus();
   const { status: catalogStatus } = useModelCatalog();
   const { bootstrap } = useRelayStore();
 
   function notify(outcome: AgentSyncOutcome) {
-    const label = clientLabel(outcome.client);
     if (outcome.status === "synced") {
       notifications.success(
         outcome.fallback
           ? `默认模型已从 ${outcome.fallback.from} 回退为 ${outcome.fallback.to}，其余设置保持不变。`
           : "连接信息与模型清单已同步到当前接入点。",
-        { title: `${label} 已同步` },
+        { title: `${agentDefinition.label} 已同步` },
       );
     }
     if (outcome.status === "missing_endpoint") {
       notifications.warning("引用的接入点已不存在，请在设置里重新选择。", {
-        title: `${label} 需要处理`,
+        title: `${agentDefinition.label} 需要处理`,
       });
     }
   }
 
   async function syncHost(
-    client: AgentClient,
     endpoints: RelayEndpoint[],
     links: AgentEndpointLinks,
-    statuses: AgentClientStatus[],
+    status: AgentStatus | null,
     relayUrl: string,
     matches?: (endpointId: string) => boolean,
   ): Promise<AgentSyncOutcome> {
-    if (!statuses.find((status) => status.client === client)?.installed) {
-      return { client, status: "skipped" };
+    if (!status?.installed) {
+      return { status: "skipped" };
     }
-    const settings = await invokeLocalCommand<AgentSettings>(
+    const settings = await invokeLocalCommand<CodexSettings>(
       "agent_settings_get",
-      { client },
+      undefined,
       { notify: false, trackPending: false },
     );
     const endpoint = linkedEndpoint({
-      settings: settings.settings,
+      settings,
       links,
       endpoints,
       relayUrl,
     });
     if (!endpoint) {
       return {
-        client,
         status: links.codex ? "missing_endpoint" : "not_linked",
       };
     }
     if (matches && !matches(endpoint.id)) {
-      return { client, status: "skipped" };
+      return { status: "skipped" };
     }
-    const selection = agentModelFallback(
-      endpoint,
-      (settings.settings as { model?: string }).model,
-    );
-    if (!selection) return { client, status: "skipped" };
+    const selection = agentModelFallback(endpoint, settings.model);
+    if (!selection) return { status: "skipped" };
 
-    const request = buildCodexRequest(
-      settings.settings,
-      selection.model,
-      endpoint,
-      relayUrl,
-      client,
-    );
+    const request = buildCodexRequest(settings, selection.model, endpoint, relayUrl);
     const changed = await invokeLocalCommand<boolean>(
       "agent_settings_save",
       request,
       { notify: true, trackPending: false },
     );
     return {
-      client,
       status: changed ? "synced" : "unchanged",
       ...(selection.fallback ? { fallback: selection.fallback } : {}),
     };
   }
 
   function buildCodexRequest(
-    settings: AgentSettings["settings"],
+    settings: CodexSettings,
     model: string,
     endpoint: RelayEndpoint,
     relayUrl: string,
-    client: AgentClient,
   ) {
-    const rest = agentSettingsForSave(settings as CodexSettings);
+    const rest = agentSettingsForSave(settings);
     const catalogModel = modelCatalogEntry(model);
     const reasoningEffort =
       catalogModel && "reasoning_efforts" in catalogModel
@@ -143,35 +116,28 @@ export function useAgentSync() {
         : rest.reasoningEffort;
     return {
       settings: {
-        client,
-        settings: {
-          ...rest,
-          model,
-          ...(reasoningEffort ? { reasoningEffort } : {}),
-        },
+        ...rest,
+        model,
+        ...(reasoningEffort ? { reasoningEffort } : {}),
       },
-      connection: {
-        client,
-        connection: codexConnectionFor(endpoint, relayUrl),
-      },
+      connection: { ...codexConnectionFor(endpoint, relayUrl) },
     };
   }
 
   /** 保存设置时去掉连接字段：地址与 Key 由 connection 承载，不属于设置。 */
-  function settingsPayload(settings: AgentSettings["settings"]) {
-    return agentSettingsForSave(settings as CodexSettings);
+  function settingsPayload(settings: CodexSettings) {
+    return agentSettingsForSave(settings);
   }
 
-  async function sync(matches?: (endpointId: string) => boolean) {
+  async function sync(
+    matches?: (endpointId: string) => boolean,
+  ): Promise<AgentSyncOutcome> {
     const relayUrl = bootstrap.value?.relay_url;
     if (!relayUrl || catalogStatus.value !== "ready") {
       // 目录没就绪时不做半套对账，等下一次触发。
-      return SYNC_HOSTS.map((client) => ({
-        client,
-        status: "skipped" as const,
-      }));
+      return { status: "skipped" };
     }
-    const [links, endpoints, statuses] = await Promise.all([
+    const [links, endpoints, status] = await Promise.all([
       invokeLocalCommand<AgentEndpointLinks>(
         "agent_endpoint_links_get",
         undefined,
@@ -181,80 +147,56 @@ export function useAgentSync() {
         },
       ),
       invokeCommand<RelayEndpoint[]>("endpoints_list"),
-      refreshClientStatuses(),
+      refreshAgentStatus(),
     ]);
-    const outcomes: AgentSyncOutcome[] = [];
-    for (const client of SYNC_HOSTS) {
-      const outcome = await syncHost(
-        client,
-        endpoints,
-        links,
-        statuses,
-        relayUrl,
-        matches,
-      );
-      outcomes.push(outcome);
-    }
-    outcomes.forEach(notify);
-    return outcomes;
+    const outcome = await syncHost(endpoints, links, status, relayUrl, matches);
+    notify(outcome);
+    return outcome;
   }
 
   /** 接入点被删除后：把它写进宿主配置的地址与 Key 一并清掉。 */
-  async function clear(endpoint: RelayEndpoint) {
+  async function clear(endpoint: RelayEndpoint): Promise<AgentSyncOutcome> {
     const relayUrl = bootstrap.value?.relay_url ?? "";
-    const [links, statuses] = await Promise.all([
+    const [links, status] = await Promise.all([
       invokeLocalCommand<AgentEndpointLinks>(
         "agent_endpoint_links_get",
         undefined,
         { notify: false, trackPending: false },
       ),
-      refreshClientStatuses(),
+      refreshAgentStatus(),
     ]);
-    const outcomes: AgentSyncOutcome[] = [];
-    for (const client of SYNC_HOSTS) {
-      if (!statuses.find((status) => status.client === client)?.installed) {
-        outcomes.push({ client, status: "skipped" });
-        continue;
-      }
-      const settings = await invokeLocalCommand<AgentSettings>(
-        "agent_settings_get",
-        { client },
-        { notify: false, trackPending: false },
-      );
-      // 只清引用这个接入点的宿主：记录命中，或按名字认领得上。
-      const matched = linkedEndpoint({
-        settings: settings.settings,
-        links,
-        endpoints: [endpoint],
-        relayUrl,
+    if (!status?.installed) return { status: "skipped" };
+    const settings = await invokeLocalCommand<CodexSettings>(
+      "agent_settings_get",
+      undefined,
+      { notify: false, trackPending: false },
+    );
+    // 只清引用这个接入点的宿主：记录命中，或按名字认领得上。
+    const matched = linkedEndpoint({
+      settings,
+      links,
+      endpoints: [endpoint],
+      relayUrl,
+    });
+    if (!matched) return { status: "not_linked" };
+    const changed = await invokeLocalCommand<boolean>(
+      "agent_settings_save",
+      {
+        settings: settingsPayload(settings),
+        connection: null,
+      },
+      { notify: true, trackPending: false },
+    );
+    if (changed) {
+      notifications.success("已移除已删除接入点的地址与 Key。", {
+        title: `${agentDefinition.label} 已解除接入`,
       });
-      if (!matched) {
-        outcomes.push({ client, status: "not_linked" });
-        continue;
-      }
-      const changed = await invokeLocalCommand<boolean>(
-        "agent_settings_save",
-        {
-          settings: {
-            client,
-            settings: settingsPayload(settings.settings),
-          },
-          connection: null,
-        },
-        { notify: true, trackPending: false },
-      );
-      outcomes.push({ client, status: changed ? "synced" : "unchanged" });
-      if (changed) {
-        notifications.success("已移除已删除接入点的地址与 Key。", {
-          title: `${clientLabel(client)} 已解除接入`,
-        });
-      }
     }
-    return outcomes;
+    return { status: changed ? "synced" : "unchanged" };
   }
 
-  function track(work: () => Promise<AgentSyncOutcome[]>) {
-    const running = pendingSync ?? Promise.resolve([]);
+  function track(work: () => Promise<AgentSyncOutcome>) {
+    const running = pendingSync ?? Promise.resolve();
     const next = (async () => {
       await running;
       return await work();

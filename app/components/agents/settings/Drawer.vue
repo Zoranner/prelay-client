@@ -2,15 +2,12 @@
 defineOptions({ name: "AgentSettingsDrawer" });
 
 import { Button, Drawer } from "@stellar/ui";
-import type { AgentClient } from "~/types/relay";
-import type { AgentConfiguration } from "~/utils/agent/settings";
-import ChatGptSettingsForm from "~/components/agents/settings/forms/ChatGpt.vue";
-import CodexSettingsForm from "~/components/agents/settings/forms/Codex.vue";
+import type { CodexSettingsDraft } from "~/utils/agent/settings";
+import CodexSettingsForm from "~/components/agents/settings/CodexForm.vue";
 
 type SelectOption = { label: string; modelCount?: string; value: string };
 
 defineProps<{
-  activeClient: AgentClient;
   blocked: boolean;
   endpointOptions: SelectOption[];
   modelOptions: SelectOption[];
@@ -18,7 +15,7 @@ defineProps<{
   visible: boolean;
 }>();
 
-const draft = defineModel<AgentConfiguration>("draft", { required: true });
+const draft = defineModel<CodexSettingsDraft>("draft", { required: true });
 const emit = defineEmits<{
   close: [];
   save: [];
@@ -40,15 +37,7 @@ const emit = defineEmits<{
       @submit.prevent="emit('save')"
     >
       <CodexSettingsForm
-        v-if="activeClient === 'codexCli'"
-        v-model="draft.codexCli"
-        :visible="visible"
-        :endpoint-options="endpointOptions"
-        :model-options="modelOptions"
-      />
-      <ChatGptSettingsForm
-        v-else
-        v-model="draft.chatgpt"
+        v-model="draft"
         :visible="visible"
         :endpoint-options="endpointOptions"
         :model-options="modelOptions"

@@ -5,7 +5,6 @@ use prelay_protocol::CatalogLanguageModelResponse;
 mod codex_catalog;
 use serde::{Deserialize, Serialize};
 
-use super::AgentClient;
 use crate::extensions::host_state::{self, ExtensionHost};
 
 mod codex;
@@ -22,18 +21,6 @@ mod tests;
 #[cfg(test)]
 mod validation_tests;
 
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(rename_all = "camelCase", tag = "client", content = "settings")]
-pub enum AgentSettings {
-    CodexCli(CodexSettings),
-    #[serde(rename = "chatgpt")]
-    ChatGpt(ChatGptSettings),
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize)]
-#[serde(transparent)]
-pub struct ChatGptSettings(pub CodexSettings);
-
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[serde(rename_all_fields = "camelCase")]
@@ -48,20 +35,11 @@ pub enum CodexConnection {
     },
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "client", content = "connection")]
-pub enum AgentConnection {
-    CodexCli(CodexConnection),
-    #[serde(rename = "chatgpt")]
-    ChatGpt(CodexConnection),
-}
-
-impl AgentConnection {
+impl CodexConnection {
     /// 这条接入配置引用的接入点。
     pub(crate) fn endpoint_id(&self) -> &str {
         match self {
-            Self::CodexCli(CodexConnection::Prelay { endpoint_id, .. })
-            | Self::ChatGpt(CodexConnection::Prelay { endpoint_id, .. }) => endpoint_id,
+            Self::Prelay { endpoint_id, .. } => endpoint_id,
         }
     }
 }
@@ -148,46 +126,17 @@ impl Default for CodexFeatures {
     }
 }
 
-pub fn read_user_settings(home: &Path, client: AgentClient) -> AgentSettings {
-    match client {
-        AgentClient::CodexCli => AgentSettings::CodexCli(codex::read_codex_settings(home)),
-        AgentClient::ChatGpt => {
-            AgentSettings::ChatGpt(ChatGptSettings(codex::read_codex_settings(home)))
-        }
-    }
+pub fn read_user_settings(home: &Path) -> CodexSettings {
+    codex::read_codex_settings(home)
 }
 
 pub fn save_user_settings(
     home: &Path,
-    settings: &AgentSettings,
-    connection: Option<&AgentConnection>,
+    settings: &CodexSettings,
+    connection: Option<&CodexConnection>,
 ) -> Result<bool, String> {
-    let client = settings.client();
-    let host = ExtensionHost::from_client(client);
+    let host = ExtensionHost::Codex;
     let _lock = host_state::lock(home, host).map_err(|error| error.message)?;
     host_state::ensure_migrated_locked(home).map_err(|error| error.message)?;
-    match (settings, connection) {
-        (AgentSettings::CodexCli(settings), None) => {
-            codex::save_codex_settings(home, settings, None)
-        }
-        (AgentSettings::CodexCli(settings), Some(AgentConnection::CodexCli(connection))) => {
-            codex::save_codex_settings(home, settings, Some(connection))
-        }
-        (AgentSettings::ChatGpt(settings), None) => {
-            codex::save_codex_settings(home, &settings.0, None)
-        }
-        (AgentSettings::ChatGpt(settings), Some(AgentConnection::ChatGpt(connection))) => {
-            codex::save_codex_settings(home, &settings.0, Some(connection))
-        }
-        _ => Err("智能体设置与接入配置不匹配".to_string()),
-    }
-}
-
-impl AgentSettings {
-    pub(crate) fn client(&self) -> AgentClient {
-        match self {
-            Self::CodexCli(_) => AgentClient::CodexCli,
-            Self::ChatGpt(_) => AgentClient::ChatGpt,
-        }
-    }
+    codex::save_codex_settings(home, settings, connection)
 }

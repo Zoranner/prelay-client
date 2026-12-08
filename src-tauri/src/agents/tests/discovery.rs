@@ -7,8 +7,8 @@ use tempfile::tempdir;
 #[cfg(windows)]
 use super::super::command_client_version;
 use super::super::{
-    agent_client_statuses_with, command_path_in, command_version_from_output,
-    scan_user_items_with_installation, AgentClient, AgentClientVersion,
+    agent_status_with, command_path_in, command_version_from_output, AgentInstallation,
+    AgentInstallationForm,
 };
 #[cfg(windows)]
 use super::super::{chatgpt_offline_install_version, chatgpt_package_version, newest_version};
@@ -16,73 +16,45 @@ use super::super::{chatgpt_offline_install_version, chatgpt_package_version, new
 use super::write;
 
 #[test]
-fn includes_every_registered_agent_client_when_installed() {
-    let directory = tempdir().unwrap();
-
-    let snapshot = scan_user_items_with_installation(directory.path(), |_| true);
-    let clients = snapshot
-        .clients
-        .iter()
-        .map(|client| serde_json::to_value(client.client).unwrap())
-        .collect::<Vec<_>>();
-
-    assert_eq!(
-        clients,
-        vec![serde_json::json!("codexCli"), serde_json::json!("chatgpt"),]
-    );
-}
-
-#[test]
-fn reports_every_registered_client_with_its_installation_status() {
-    let statuses = agent_client_statuses_with(
-        |client| client == AgentClient::ChatGpt,
-        |clients| {
-            assert_eq!(clients, vec![AgentClient::ChatGpt]);
-            vec![AgentClientVersion {
-                client: AgentClient::ChatGpt,
-                version: Some("1.2.3".to_string()),
-            }]
-        },
-    );
-
-    assert_eq!(statuses.len(), 2);
-    assert!(!statuses[0].installed);
-    assert_eq!(statuses[1].client, AgentClient::ChatGpt);
-    assert!(statuses[1].installed);
-    assert_eq!(statuses[1].version.as_deref(), Some("1.2.3"));
-}
-
-#[test]
-fn keeps_chatgpt_desktop_and_codex_cli_as_separate_clients() {
-    let directory = tempdir().unwrap();
-
-    let snapshot = scan_user_items_with_installation(directory.path(), |client| {
-        matches!(client, AgentClient::ChatGpt | AgentClient::CodexCli)
+fn merges_cli_and_desktop_installations_into_one_status() {
+    let status = agent_status_with(|| {
+        vec![
+            AgentInstallation {
+                form: AgentInstallationForm::Cli,
+                version: Some("0.83.0".to_string()),
+            },
+            AgentInstallation {
+                form: AgentInstallationForm::Desktop,
+                version: Some("26.901.6511.0".to_string()),
+            },
+        ]
     });
 
-    assert_eq!(snapshot.clients.len(), 2);
-    assert!(snapshot
-        .clients
-        .iter()
-        .any(|client| client.client == AgentClient::ChatGpt));
-    assert!(snapshot
-        .clients
-        .iter()
-        .any(|client| client.client == AgentClient::CodexCli));
+    assert!(status.installed);
+    assert_eq!(status.version.as_deref(), Some("0.83.0"));
+    assert_eq!(status.installations.len(), 2);
 }
 
 #[test]
-fn initial_scan_does_not_probe_client_versions() {
-    let directory = tempdir().unwrap();
-
-    let snapshot = scan_user_items_with_installation(directory.path(), |client| {
-        client == AgentClient::CodexCli
+fn falls_back_to_the_desktop_version_without_a_cli() {
+    let status = agent_status_with(|| {
+        vec![AgentInstallation {
+            form: AgentInstallationForm::Desktop,
+            version: Some("26.901.6511.0".to_string()),
+        }]
     });
 
-    assert_eq!(snapshot.clients.len(), 1);
-    assert_eq!(snapshot.clients[0].client, AgentClient::CodexCli);
-    assert_eq!(snapshot.clients[0].version, None);
-    assert!(snapshot.clients[0].items.is_empty());
+    assert!(status.installed);
+    assert_eq!(status.version.as_deref(), Some("26.901.6511.0"));
+}
+
+#[test]
+fn reports_an_uninstalled_agent_when_no_installation_form_is_detected() {
+    let status = agent_status_with(Vec::new);
+
+    assert!(!status.installed);
+    assert_eq!(status.version, None);
+    assert!(status.installations.is_empty());
 }
 
 #[test]
@@ -161,14 +133,6 @@ fn uses_the_newest_version_across_chatgpt_installation_sources() {
         Some("26.901.6511.0")
     );
     assert_eq!(newest_version(Vec::<String>::new()), None);
-}
-
-#[test]
-fn omits_configuration_when_the_agent_command_is_unavailable() {
-    let directory = tempdir().unwrap();
-    let snapshot = scan_user_items_with_installation(directory.path(), |_| false);
-
-    assert!(snapshot.clients.is_empty());
 }
 
 #[test]

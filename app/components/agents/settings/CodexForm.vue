@@ -1,5 +1,5 @@
 <script setup lang="ts">
-defineOptions({ name: "AgentSettingsCodexForm" });
+defineOptions({ name: "CodexSettingsForm" });
 
 import { Input, RadioGroup, Select, Toggle } from "@stellar/ui";
 import type { CatalogLanguageModelResponse } from "~/types/relay";

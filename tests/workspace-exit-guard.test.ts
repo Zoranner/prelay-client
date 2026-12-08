@@ -23,19 +23,14 @@ test("切换服务地址前由工作区退出守卫统一判断活动编辑面",
   expect(source).toContain('entry.state() !== "allow"');
 });
 
-test("智能体设置放弃修改时恢复所有客户端草稿", () => {
+test("智能体设置放弃修改时恢复草稿", () => {
   const source = readFileSync(
     new URL("../app/composables/agent/settings.ts", import.meta.url),
     "utf8",
   );
 
   expect(source).toContain("function discard()");
-  expect(source).toContain(
-    'copyAgentClientSettings(configuration, draft, "codexCli")',
-  );
-  expect(source).toContain(
-    'copyAgentClientSettings(configuration, draft, "chatgpt")',
-  );
+  expect(source).toContain("copyCodexSettings(configuration, draft)");
   expect(source).not.toContain("openCode");
   expect(source).not.toContain("claudeCode");
 });

@@ -7,67 +7,56 @@ const source = (path: string) =>
     "\n",
   );
 
-test("智能体工作区按客户端状态、内容与设置职责分层", () => {
+test("智能体工作区按安装状态、内容与设置职责分层", () => {
   const app = source("app.vue");
   const page = source("pages/agents.vue");
   const workspace = source("composables/agent/workspace.ts");
-  const clientStatus = source("composables/agent/clientStatus.ts");
+  const status = source("composables/agent/status.ts");
   const sync = source("composables/agent/sync.ts");
   const selection = source("composables/agent/pageSelection.ts");
-  const sidebar = source("components/agents/workspace/Sidebar.vue");
-  const clientIcon = source("components/agents/client/Icon.vue");
-  const clientAvatarGroup = source("components/agents/client/AvatarGroup.vue");
+  const agentIcon = source("components/agents/AgentIcon.vue");
   const content = source("components/agents/workspace/Content.vue");
-  const extensionsPage = source("pages/extensions.vue");
   const settings = source("composables/agent/settings.ts");
   const rulesPreview = source("components/agents/workspace/RulesPreview.vue");
 
-  expect(app).toContain("void agentWorkspace.refreshClientStatuses()");
+  expect(app).toContain("void agentWorkspace.refreshAgentStatus()");
   expect(page).toContain("useAgentWorkspace");
-  expect(page).toContain("AgentSidebar");
-  expect(page).toContain("AgentClientContent");
+  expect(page).not.toContain("AgentSidebar");
+  expect(page).toContain("AgentWorkspaceContent");
   expect(page).not.toContain("ExtensionLibraryContent");
   expect(page).toContain("AgentSettingsDrawer");
-  expect(page).toContain("function refreshAgentClients()");
+  expect(page).toContain("async function refreshAgentClients()");
   expect(page).toContain('@click="refreshAgentClients"');
-  expect(selection).toContain(
-    "void workspace.refreshClient(activeClient.value)",
-  );
+  expect(page).toContain('@click="openSettings(agentInstalled)"');
+  expect(selection).toContain("agentSectionOptions");
+  expect(selection).not.toContain("activeClient");
   expect(page).not.toContain('"agents_list"');
-  expect(clientStatus).toContain('"agents_status"');
-  expect(workspace).toContain("useAgentClientStatus");
+  expect(status).toContain('"agents_status"');
+  expect(workspace).toContain("useAgentStatus");
   expect(workspace).not.toContain('"agents_status"');
-  expect(sync).toContain("useAgentClientStatus");
-  expect(sync).toContain("refreshClientStatuses()");
+  expect(sync).toContain("useAgentStatus");
+  expect(sync).toContain("refreshAgentStatus()");
   expect(sync).not.toContain('"agents_status"');
   expect(workspace).toContain('"agent_items_get"');
   expect(workspace).toContain('"agent_settings_get"');
   expect(workspace).not.toContain('"agents_list"');
   expect(workspace).toContain("Promise.all(");
 
-  expect(sidebar).toContain('class="agent-client-loading"');
-  expect(sidebar).toContain("AgentClientIcon");
-  expect(sidebar).not.toContain("agent-client-icon--uninstalled");
-  expect(sidebar).not.toContain("agent-client-icon--monochrome");
-  expect(sidebar).toContain("agent-sidebar-loading-spin");
-  expect(sidebar).toContain('icon="ph:circle-notch" size="28"');
-  expect(clientIcon).toContain("agentClientDefinitions");
-  expect(clientIcon).toContain("var(--pr-monochrome-icon-filter)");
-  expect(clientAvatarGroup).toContain("AvatarGroup");
-  expect(clientAvatarGroup).toContain(':max="4"');
-  expect(clientAvatarGroup).toContain('size="small"');
-  expect(clientAvatarGroup).toContain(":deep(img)");
+  expect(agentIcon).toContain("agentDefinition");
+  expect(agentIcon).toContain("var(--pr-monochrome-icon-filter)");
   expect(content).toContain('text="正在检测智能体安装状态..."');
   expect(content).toContain('text="正在读取智能体设置..."');
-  expect(content).toContain("未检测到本机安装");
+  expect(content).toContain("未检测到智能体");
+  expect(content).toContain("安装 {{ agentDefinition.label }} 后刷新。");
+  expect(content).toContain("agentDefinition.label");
+  expect(content).toContain("agent-identity__icon");
   expect(content).toContain("AgentRulesPreview");
   expect(content).toContain("AgentPluginList");
   expect(content).toContain("AgentMcpList");
   expect(content).toContain("AgentSkillList");
   expect(content).toContain("AgentHookList");
-  expect(extensionsPage).toContain("ExtensionCatalogTable");
-  expect(content).toContain('icon="ph:sliders-horizontal"');
-  expect(content).toContain('aria-label="配置"');
+  expect(page).toContain('icon="ph:sliders-horizontal"');
+  expect(page).toContain('aria-label="配置"');
 
   expect(settings).toContain("codexConnection");
   expect(settings).not.toContain('kind: "custom"');
@@ -84,7 +73,7 @@ test("智能体工作区按客户端状态、内容与设置职责分层", () =>
   expect(settings).not.toContain(
     "endpoint.models.map(({ model_name, upstream_model })",
   );
-  expect(settings).toContain("copyAgentClientSettings(configuration, draft");
+  expect(settings).toContain("copyCodexSettings(configuration, draft");
   expect(rulesPreview).toContain("MarkdownViewer");
   expect(rulesPreview).not.toContain("Textarea");
   expect(page).not.toContain("agentRules");
@@ -119,7 +108,7 @@ test("内置技能禁用删除操作", () => {
   expect(display).toContain(
     "item.package === null && Boolean(item.errorMessage)",
   );
-  expect(display).toContain("内置技能不可卸载");
+  expect(display).toContain("内置 Skill 不可卸载");
 });
 
 test("安装异常用标题后的状态图标和 tooltip 说明原因", () => {
@@ -137,7 +126,9 @@ test("安装异常用标题后的状态图标和 tooltip 说明原因", () => {
   expect(error).toContain("align-items: center");
   expect(error).not.toContain("<small");
   expect(sourceTag).toContain("agent-item-source-empty");
-  expect(source("utils/agent/itemDisplay.ts")).toContain("状态错误不可卸载");
+  expect(source("utils/agent/itemDisplay.ts")).toContain(
+    "安装状态异常，暂不可卸载",
+  );
 });
 
 test("智能体条目按类型拆分展示，Hook 使用事件和匹配条件", () => {
@@ -170,6 +161,41 @@ test("智能体条目按类型拆分展示，Hook 使用事件和匹配条件", 
   expect(hook).not.toContain("hookHash");
 });
 
+test("智能体空状态与列表容器使用同一背景", () => {
+  const css = source("components/agents/workspace/items/items.css");
+  const emptyState = css.match(/\.agent-empty-state \{([\s\S]*?)\}/)?.[1] ?? "";
+
+  expect(emptyState).toContain("border: 1px solid var(--st-border-divider);");
+  expect(emptyState).toContain("border-radius: var(--radius-md);");
+  expect(emptyState).toContain("background: var(--st-bg-elevated);");
+});
+
+test("智能体空状态统一使用托盘图标", () => {
+  for (const path of [
+    "components/agents/workspace/items/PluginList.vue",
+    "components/agents/workspace/items/McpList.vue",
+    "components/agents/workspace/items/SkillList.vue",
+    "components/agents/workspace/items/HookList.vue",
+  ]) {
+    expect(source(path)).toContain('icon="ph:tray"');
+  }
+
+  const rules = source("components/agents/workspace/RulesPreview.vue");
+  expect(rules).toContain('icon="ph:tray"');
+  expect(rules).toContain('title="暂无规则"');
+  expect(rules).toContain("当前没有已安装的规则");
+});
+
+test("规则预览使用与列表一致的面板背景", () => {
+  const rulesPreview = source("components/agents/workspace/RulesPreview.vue");
+
+  expect(rulesPreview).toContain("border: 1px solid var(--st-border-divider);");
+  expect(rulesPreview).toContain("border-radius: var(--radius-md);");
+  expect(rulesPreview).toContain("background: var(--st-bg-elevated);");
+  expect(rulesPreview).toContain("padding: var(--spacing-lg);");
+  expect(rulesPreview).toContain("margin-top: 0;");
+});
+
 test("智能体模型选项使用目录显示名且连接携带目录对象", () => {
   const settings = source("composables/agent/settings.ts");
   const agentUtils = source("utils/agent/settings.ts");
@@ -190,7 +216,7 @@ test("智能体模型选项使用目录显示名且连接携带目录对象", ()
 });
 
 test("智能体设置表单定义了自己用到的分组与字段样式", () => {
-  const contents = source("components/agents/settings/forms/Codex.vue");
+  const contents = source("components/agents/settings/CodexForm.vue");
   // 引用失效时接入点下拉框回落到占位文案，不额外加失效标记。
   expect(contents).toContain('label="接入点"');
   expect(contents).toContain('placeholder="选择接入点"');

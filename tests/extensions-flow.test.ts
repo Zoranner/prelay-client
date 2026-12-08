@@ -10,7 +10,6 @@ const source = (path: string) =>
 test("扩展表格显示名称、版本和可复制的仓库地址", () => {
   const catalogTable = source("components/extensions/CatalogTable.vue");
   const installationScope = source("components/extensions/install/Scope.vue");
-  const clientAvatarGroup = source("components/agents/client/AvatarGroup.vue");
 
   expect(catalogTable).toContain("function repositoryUrl");
   expect(catalogTable).toContain("function copyRepositoryUrl");
@@ -61,20 +60,13 @@ test("扩展表格显示名称、版本和可复制的仓库地址", () => {
   expect(
     catalogTable.indexOf('key: "installation", title: "安装状态"'),
   ).toBeLessThan(catalogTable.indexOf('key: "source", title: "仓库地址"'));
-  expect(installationScope).toContain("AgentClientAvatarGroup");
-  expect(installationScope).toContain("package.installedClients");
-  expect(clientAvatarGroup).toContain("AvatarGroup");
-  expect(clientAvatarGroup).toContain('variant="capsule"');
-  expect(clientAvatarGroup).toContain(':max="4"');
-  expect(clientAvatarGroup).toContain('size="small"');
-  expect(clientAvatarGroup).toContain(":deep(img)");
-  expect(clientAvatarGroup).toContain("var(--pr-monochrome-icon-filter)");
+  expect(installationScope).toContain("agentDefinition.label");
+  expect(installationScope).toContain("package.installed");
 });
 
 test("扩展页独立成页并沿用统一分类表格与单层操作表面", () => {
   const page = source("pages/extensions.vue");
   const agentsPage = source("pages/agents.vue");
-  const sidebar = source("components/agents/workspace/Sidebar.vue");
   const shell = source("components/dashboard/frame/Shell.vue");
   const selection = source("composables/agent/pageSelection.ts");
   const library = source("composables/extension/library.ts");
@@ -91,8 +83,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(shell).toContain(
     "v-if=\"item.path === '/extensions' && extensionSyncing\"",
   );
-  expect(sidebar).not.toContain("扩展");
-  expect(sidebar).not.toContain("totalExtensionUpdates");
+  expect(agentsPage).not.toContain("ExtensionLibraryContent");
   expect(page).toContain("<ExtensionCatalogTable");
   expect(page).not.toContain("installTest");
   expect(page).not.toContain("extensions_mcp_test_package");
@@ -119,7 +110,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(page).not.toContain(".extension-library__update");
   expect(page).toContain("<ExtensionDetailDrawer");
   expect(page).toContain("<ExtensionInstallDrawer");
-  expect(page).toContain("refreshClientStatuses");
+  expect(page).toContain("refreshAgentStatus");
   expect(page).toContain("refreshExtensionsPage");
   expect(page).toContain('"刷新中..." : "刷新"');
   expect(page).not.toContain("#header-inline");
@@ -133,7 +124,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(page).toContain('@install="installExtensionFromPage"');
   expect(agentClient).toContain("export const agentSectionOptions");
   expect(agentClient).toContain(
-    '{ value: "mcp", label: "MCP", icon: "ph:terminal-window" }',
+    '{ value: "mcp", label: "MCP", icon: "ph:plugs-connected" }',
   );
   expect(agentClient).toContain(
     '{ value: "skill", label: "Skill", icon: "ph:book-open-text" }',
@@ -152,7 +143,6 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   );
   expect(agentClient).not.toContain('"extensions"');
   expect(agentClient).not.toContain("AgentWorkspace");
-  expect(sidebar).toContain(':active="activeClient === client.client"');
   expect(selection).not.toContain("activateExtensions");
   expect(selection).not.toContain("activeWorkspace");
   expect(library).toContain("watch(activeSection");
@@ -188,15 +178,13 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(installDrawer).toContain(
     'props.extension?.installAction === "update"',
   );
-  expect(installDrawer).toContain(
-    'selectedClients.value = ["partial", "update"].includes(',
-  );
   expect(installDrawer).toContain("`${actionLabel}扩展`");
-  expect(installDrawer).toContain('label="安装到智能体"');
-  expect(installDrawer).toContain('placeholder="选择智能体"');
-  expect(installDrawer).toContain("<MultiSelect");
-  expect(installDrawer).toContain("synchronizeExtensionInstallSelection");
-  expect(installDrawer).toContain("function selectClients");
+  expect(installDrawer).toContain("安装到智能体");
+  expect(installDrawer).toContain("props.agentInstalled");
+  expect(installDrawer).toContain(':disabled="!canInstall"');
+  expect(installDrawer).not.toContain("<MultiSelect");
+  expect(installDrawer).not.toContain("synchronizeExtensionInstallSelection");
+  expect(installDrawer).not.toContain("function selectClients");
   expect(installJobs).toContain("extension_target_exists");
   expect(installJobs).toContain('confirmText: "覆盖"');
   expect(installJobs).toContain("overwrite");
@@ -344,7 +332,7 @@ test("扩展目录只负责安装，弃用包由策略自动卸载", () => {
   expect(localCommand).toContain('"extensions_uninstall"');
   expect(localCommand).not.toContain("extensions_hook_preview");
   expect(localCommand).not.toContain("extensions_skill_preview");
-  expect(uninstall).toContain("该条目属于扩展包");
+  expect(uninstall).toContain("该 Skill 属于扩展包");
   expect(source("composables/agent/itemActions.ts")).toContain(
     "agentUninstallDescription(item)",
   );
@@ -354,7 +342,7 @@ test("扩展目录只负责安装，弃用包由策略自动卸载", () => {
   expect(hookList).toContain("hookMatcher(item) || '未限定'");
   expect(hookList).toContain("item.command");
   expect(nativeSkillScan).toContain("fn managed_skill_owner");
-  expect(nativeItems).toContain("uninstall_plugin_for_client");
+  expect(nativeItems).toContain("uninstall_plugin_for_agent");
   expect(nativeHooks).not.toContain("command_file_name");
   expect(nativeHooks).toContain("name: hook.event");
   expect(nativeHooks).toContain("command: Some(hook.command)");
@@ -364,7 +352,6 @@ test("扩展更新检查跟随进程，前端只订阅结果并在导航提示",
   const app = source("app.vue");
   const stream = source("composables/extension/updateStream.ts");
   const catalog = source("composables/extension/catalog.ts");
-  const sidebar = source("components/agents/workspace/Sidebar.vue");
   const shell = source("components/dashboard/frame/Shell.vue");
   const nativeChecks = readFileSync(
     new URL("../src-tauri/src/extensions/checks.rs", import.meta.url),
@@ -398,7 +385,6 @@ test("扩展更新检查跟随进程，前端只订阅结果并在导航提示",
   expect(catalog).toContain("syncing");
   expect(catalog).not.toContain("totalUpdateCount");
   expect(catalog).toMatch(/"rule",\s*"plugin",?/);
-  expect(sidebar).not.toContain("totalExtensionUpdates");
   expect(shell).toContain("useExtensionCatalog().syncing");
   expect(shell).toContain("#badge");
   expect(shell).toContain(

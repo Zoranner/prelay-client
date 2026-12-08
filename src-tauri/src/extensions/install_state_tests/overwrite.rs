@@ -4,8 +4,6 @@ use prelay_protocol::{ExtensionArtifact, ExtensionKind};
 use serde_json::json;
 use tempfile::tempdir;
 
-use crate::agents::AgentClient;
-
 use super::super::install::install_prepared_bundle;
 use super::{bundle, bundle_with_version, file};
 
@@ -32,13 +30,13 @@ fn modified_mcp_is_overwritten_on_reinstall() {
             files: vec![file("server.json", &manifest)],
         }],
     );
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
 
     let config_path = home.join(".codex").join("config.toml");
     let config = fs::read_to_string(&config_path).unwrap();
     fs::write(&config_path, config.replace("uvx", "other")).unwrap();
 
-    install_prepared_bundle(home, &demo, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &demo, false).unwrap();
     let config = fs::read_to_string(&config_path).unwrap();
     assert!(config.contains("uvx"));
     assert!(!config.contains("other"));
@@ -73,7 +71,7 @@ fn update_removes_a_user_modified_mcp_entry() {
             },
         ],
     );
-    install_prepared_bundle(home, &first, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &first, false).unwrap();
 
     let config_path = home.join(".codex").join("config.toml");
     let config = fs::read_to_string(&config_path).unwrap();
@@ -87,7 +85,7 @@ fn update_removes_a_user_modified_mcp_entry() {
             files: vec![file("skills/foo/SKILL.md", "# Foo v2\n")],
         }],
     );
-    install_prepared_bundle(home, &second, &[AgentClient::CodexCli], false).unwrap();
+    install_prepared_bundle(home, &second, false).unwrap();
     assert!(!fs::read_to_string(&config_path)
         .unwrap()
         .contains("[mcp_servers.filesystem]"));

@@ -1,13 +1,5 @@
 use serde::{Deserialize, Serialize};
 
-#[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, PartialOrd, Ord, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AgentClient {
-    CodexCli,
-    #[serde(rename = "chatgpt")]
-    ChatGpt,
-}
-
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum AgentItemKind {
@@ -46,6 +38,21 @@ pub struct AgentItem {
     pub error_message: Option<String>,
 }
 
+/// 智能体的一种本机安装形态。同一份宿主配置可能由多种安装形态提供。
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AgentInstallationForm {
+    Cli,
+    Desktop,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AgentInstallation {
+    pub form: AgentInstallationForm,
+    pub version: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AgentArtifactGroup {
@@ -55,32 +62,9 @@ pub struct AgentArtifactGroup {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct AgentClientItems {
-    pub client: AgentClient,
-    pub version: Option<String>,
-    pub items: Vec<AgentItem>,
-}
-
-#[derive(Debug, Clone, Default, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentItemsSnapshot {
-    pub clients: Vec<AgentClientItems>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentClientVersion {
-    pub client: AgentClient,
-    pub version: Option<String>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AgentClientStatus {
-    pub client: AgentClient,
+pub struct AgentStatus {
     pub installed: bool,
+    /// CLI 优先；没有 CLI 时回退到桌面端版本。
     pub version: Option<String>,
+    pub installations: Vec<AgentInstallation>,
 }
-
-pub const REGISTERED_AGENT_CLIENTS: [AgentClient; 2] =
-    [AgentClient::CodexCli, AgentClient::ChatGpt];
