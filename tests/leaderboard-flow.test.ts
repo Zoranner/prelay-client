@@ -23,8 +23,9 @@ test("仪表盘通过 Tauri 展示全用户活动排行榜", () => {
   expect(page).toContain('metric: "total_tokens"');
   expect(table).toContain("用户排行榜");
   expect(table).toContain(
-    'import { Avatar, Card, Skeleton } from "@stellar/ui"',
+    'import { Avatar, Card, EmptyState, Skeleton } from "@stellar/ui"',
   );
+  expect(table).toContain('title="暂无用户数据"');
   expect(table).not.toContain("<List");
   expect(table).not.toContain("ListItem");
   expect(table).toContain("<ol");

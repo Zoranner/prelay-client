@@ -90,8 +90,8 @@ export function useWorkspaceExitGuard() {
       }
       if (state === "discard") {
         const confirmed = await confirm({
-          title: options.title ?? "放弃未保存的修改？",
-          message: options.message ?? "离开后，当前修改不会保存。",
+          title: options.title ?? "放弃未保存的修改",
+          message: options.message ?? "未保存的修改不会保留。",
           description: options.description,
           confirmText: options.confirmText ?? "放弃修改",
           danger: true,

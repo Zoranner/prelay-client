@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Table } from "@stellar/ui";
+import { EmptyState, Table } from "@stellar/ui";
 import { modelCatalogLabel } from "~/stores/modelCatalog";
 import { formatTokens } from "~/utils/stats/tokenFormat";
 
@@ -70,10 +70,17 @@ function rowName(row: StatsBreakdownRow) {
       class="stats-breakdown-table__grid"
       :columns="columns"
       :data="rows"
-      :empty-text="emptyMessage"
       fixed-header
       row-key="id"
     >
+      <template #empty>
+        <EmptyState
+          size="small"
+          icon="ph:tray"
+          :title="emptyMessage"
+          description="当前时间范围内没有请求数据"
+        />
+      </template>
       <template #cell-name="{ row }">
         <span :title="rowName(row)">{{ rowName(row) }}</span>
       </template>

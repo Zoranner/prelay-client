@@ -215,8 +215,8 @@ async function close() {
   if (dirty.value) {
     const confirmed = await confirmAction({
       title: "放弃共享设置",
-      message: "关闭后本次修改不会保存。",
-      confirmText: "放弃修改",
+      message: "放弃后本次修改不会保存。",
+      confirmText: "放弃设置",
       danger: true,
     });
     if (!confirmed) return;
@@ -273,7 +273,7 @@ async function close() {
       />
     </div>
     <template #footer>
-      <Button :disabled="pending" @click="close">关闭</Button>
+      <Button :disabled="pending" @click="close">取消</Button>
       <Button
         semantic="primary"
         variant="solid"

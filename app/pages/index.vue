@@ -123,12 +123,12 @@ watch([selectedRange, statsScope], loadDashboard);
           <TokenUsageTrendChart :points="timeline" :range="selectedRange" />
           <div class="dashboard-stat-lists">
             <StatsBreakdownTable
-              empty-message="暂无供应商统计。"
+              empty-message="暂无供应商统计"
               :rows="providerRows"
               title="供应商统计"
             />
             <StatsBreakdownTable
-              empty-message="暂无模型统计。"
+              empty-message="暂无模型统计"
               :rows="modelRows"
               title="模型统计"
             />

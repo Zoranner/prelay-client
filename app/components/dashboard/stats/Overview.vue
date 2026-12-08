@@ -25,7 +25,7 @@ const metrics = computed(() => [
   {
     title: "请求数",
     value: props.overview?.total_requests ?? 0,
-    icon: "ph:calendar-check",
+    icon: "ph:chart-bar",
   },
   {
     title: "平均响应",
@@ -38,17 +38,17 @@ const metrics = computed(() => [
       (props.overview?.total_input_tokens ?? 0) +
         (props.overview?.output_tokens ?? 0),
     ),
-    icon: "ph:chart-line-up",
+    icon: "ph:stack",
   },
   {
     title: "输入 Token",
     value: formatTokens(props.overview?.input_tokens ?? 0),
-    icon: "ph:clock-counter-clockwise",
+    icon: "ph:arrow-down-left",
   },
   {
     title: "输出 Token",
     value: formatTokens(props.overview?.output_tokens ?? 0),
-    icon: "ph:coins",
+    icon: "ph:arrow-up-right",
   },
   {
     title: "缓存命中率",

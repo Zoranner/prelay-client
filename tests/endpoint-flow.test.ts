@@ -33,13 +33,15 @@ test("接入点页面提供模型映射和 Token 重置", () => {
   expect(endpointPage).not.toContain("model_name: model_name");
   expect(endpointPage).not.toContain("/proxy");
   expect(endpointPage).toContain("useConfirm");
-  expect(endpointPage).toContain('title: "重置 API Token"');
+  expect(endpointPage).toContain('title: "重置 Token"');
   expect(endpointPage).toContain('confirmText: "重置"');
   expect(endpointPage).toContain("danger: true");
-  expect(endpointPage).toContain("现有工具将立即失效。");
+  expect(endpointPage).toContain("使用旧 Token 的客户端会立即失效。");
   expect(endpointPage).not.toContain("if (!confirm(`重置“${item.name}”");
   expect(endpointPage).toContain('title: "删除接入点"');
-  expect(endpointPage).toContain("删除后无法恢复。");
+  expect(endpointPage).toContain(
+    "使用该接入点的客户端会立即失效，且无法恢复。",
+  );
   expect(endpointPage).not.toContain("if (!confirm(`删除接入点“${item.name}”");
 });
 
@@ -131,8 +133,8 @@ test("接入点模型列表按对外模型分组展示供应商候选", () => {
 test("接入点模型从列表上下文新增而非底部统一编辑器", () => {
   expect(endpointPicker).toContain("Popover");
   expect(endpointPicker).toContain("model-popover");
-  expect(endpointForm).toContain("新增模型");
-  expect(endpointForm).toContain("新增供应商");
+  expect(endpointForm).toContain("添加模型");
+  expect(endpointForm).toContain("新建供应商");
   expect(endpointPicker).toContain('align="right"');
   expect(endpointPicker).toContain('size="large"');
   expect(endpointPicker.match(/<template #footer>/g)?.length).toBe(1);
@@ -202,7 +204,7 @@ test("新建接入点保持旧网页的名称和模型配置内容", () => {
 
 test("接入点页面的页面级命令使用简短文案", () => {
   expect(endpointPage).toContain('@click="createEndpoint"');
-  expect(endpointPage).toContain("新增");
+  expect(endpointPage).toContain("新建接入点");
   expect(endpointPage).toContain('pending ? "保存中..." : "保存"');
 });
 
@@ -212,8 +214,10 @@ test("接入点表格收缩长名称和 Token 列而保持操作列可用", () =
   expect(endpointList).toContain("endpoint-name");
   expect(endpointList).toContain('fixed: "right"');
   expect(endpointList).toContain("ellipsis: true");
-  expect(endpointList).not.toContain("<EmptyState");
-  expect(endpointList).toContain('empty-text="暂无接入点"');
+  expect(endpointList).toContain("<template #empty>");
+  expect(endpointList).toContain("<EmptyState");
+  expect(endpointList).toContain('title="暂无接入点"');
+  expect(endpointList).toContain("当前没有已创建的接入点");
   expect(endpointList).toContain(':loading="pending"');
   expect(endpointList).toContain(
     '{ key: "name", title: "名称", width: 280, ellipsis: true }',

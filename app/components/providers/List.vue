@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: "ProviderList" });
 
-import { Avatar, Button, Icon, Table, Tag } from "@stellar/ui";
+import { Avatar, Button, EmptyState, Icon, Table, Tag } from "@stellar/ui";
 import type { Provider } from "~/types/relay";
 import type { ProviderQuotaResponse } from "~/types/quota";
 import ProviderQuotaCell from "~/components/providers/quota/QuotaCell.vue";
@@ -112,12 +112,19 @@ const shareBadges = {
     :columns="columns"
     class="provider-table"
     :data="rows"
-    empty-text="暂无供应商"
     :loading="loading"
     row-key="id"
     fixed-header
     layout="fixed"
   >
+    <template #empty>
+      <EmptyState
+        size="small"
+        icon="ph:tray"
+        title="暂无供应商"
+        description="当前没有已接入的供应商"
+      />
+    </template>
     <template #cell-name="{ row }">
       <div class="provider-name">
         <span class="provider-name-line">

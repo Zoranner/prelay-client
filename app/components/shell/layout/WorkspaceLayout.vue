@@ -29,10 +29,10 @@ withDefaults(
 .workspace-main {
   display: flex;
   position: relative;
+  flex: 1;
   min-width: 0;
   min-height: 0;
   flex-direction: column;
-  padding-left: var(--spacing-lg);
 }
 
 .workspace-status {

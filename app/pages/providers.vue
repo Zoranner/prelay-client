@@ -173,8 +173,8 @@ async function saveProvider(payload: ProviderFormPayload) {
 async function deleteProvider(provider: Provider) {
   const confirmed = await confirmAction({
     title: "删除供应商",
-    message: `删除供应商“${provider.name}”？`,
-    description: "该供应商及其模型将一并删除，且无法恢复。",
+    message: `供应商“${provider.name}”将被删除。`,
+    description: "该供应商的模型配置会一并删除，且无法恢复。",
     confirmText: "删除",
     danger: true,
   });
@@ -265,7 +265,7 @@ onMounted(loadProviders);
           variant="solid"
           icon="ph:plus"
           @click="newProvider"
-          >新增</Button
+          >新建供应商</Button
         >
       </template>
       <ProviderList
@@ -283,7 +283,7 @@ onMounted(loadProviders);
     </PanelSection>
     <Drawer
       :visible="showForm"
-      :title="editingProvider ? '编辑供应商' : '新增供应商'"
+      :title="editingProvider ? '编辑供应商' : '新建供应商'"
       size="xlarge"
       :blocked="pending || formDirty"
       @update:visible="updateFormVisibility"

@@ -241,7 +241,8 @@ const retiredNotice = computed(() => props.retired || retiredProvider.value);
             !retiredToggleModels.length
           "
           size="small"
-          title="该目录条目没有模型"
+          icon="ph:tray"
+          title="暂无模型"
         />
       </div>
     </section>

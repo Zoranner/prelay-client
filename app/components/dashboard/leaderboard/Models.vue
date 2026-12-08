@@ -54,6 +54,7 @@ function barWidth(tokens: number) {
       <EmptyState
         v-else-if="!entries.length"
         size="small"
+        icon="ph:tray"
         title="暂无模型数据"
       />
       <ol v-else class="model-leaderboard__list">

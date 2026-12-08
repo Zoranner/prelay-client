@@ -74,8 +74,8 @@ async function saveEndpoint(payload: EndpointFormPayload) {
 async function deleteEndpoint(item: RelayEndpoint) {
   const confirmed = await confirmAction({
     title: "删除接入点",
-    message: `删除接入点“${item.name}”？`,
-    description: "删除后无法恢复。",
+    message: `接入点“${item.name}”将被删除。`,
+    description: "使用该接入点的客户端会立即失效，且无法恢复。",
     confirmText: "删除",
     danger: true,
   });
@@ -92,9 +92,9 @@ async function deleteEndpoint(item: RelayEndpoint) {
 
 async function regenerateToken(item: RelayEndpoint) {
   const confirmed = await confirmAction({
-    title: "重置 API Token",
-    message: `重置“${item.name}”的 Endpoint Token？`,
-    description: "现有工具将立即失效。",
+    title: "重置 Token",
+    message: `“${item.name}”的 Token 将立即更换。`,
+    description: "使用旧 Token 的客户端会立即失效。",
     confirmText: "重置",
     danger: true,
   });
@@ -180,7 +180,7 @@ onMounted(load);
           :disabled="pending"
           @click="createEndpoint"
         >
-          新增
+          新建接入点
         </Button>
       </template>
       <EndpointList

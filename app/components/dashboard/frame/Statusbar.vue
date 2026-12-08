@@ -25,13 +25,13 @@ const updateError = computed(() => clientUpdate.status.value.error);
 const updateIcon = computed(() => {
   switch (updateState.value) {
     case "checking":
-      return "ph:spinner-gap";
+      return "ph:circle-notch";
     case "downloading":
       return "ph:circle-notch";
     case "ready":
       return updateError.value ? "ph:warning-circle" : "ph:arrow-square-in";
     case "installing":
-      return "ph:spinner-gap";
+      return "ph:circle-notch";
     case "failed":
       return "ph:warning-circle";
     default:
@@ -68,8 +68,9 @@ async function switchRelayAddress() {
 
   isSwitchingRelayAddress.value = true;
   const canExit = await workspaceExit.requestExit({
+    title: "切换服务地址",
     confirmText: "放弃并切换",
-    message: "切换服务地址会丢弃当前未保存的修改。",
+    message: "切换服务地址会放弃当前修改。",
   });
   isSwitchingRelayAddress.value = false;
   if (!canExit) return;

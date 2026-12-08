@@ -122,8 +122,8 @@ test("供应商表格使用组件库表格，并通过供应商 ID 执行 Ping",
   expect(list).toContain("emit('ping', row)");
   expect(list).not.toContain("PROVIDER_TEMPLATE_GROUPS");
   expect(list).not.toContain("api_key_masked");
-  expect(list).not.toContain("<EmptyState");
-  expect(list).toContain('empty-text="暂无供应商"');
+  expect(list).toMatch(/<template #empty>[\s\S]*<EmptyState/);
+  expect(list).toMatch(/title="暂无供应商"[\s\S]*当前没有已接入的供应商/);
   expect(list).toContain(':loading="loading"');
   expect(list).toContain('layout="fixed"');
   expect(page).toContain(':loading="loadingProviders"');
@@ -224,7 +224,7 @@ test("删除供应商使用危险确认对话框", () => {
   const page = pageSource();
   expect(page).toContain("useConfirm");
   expect(page).toContain('title: "删除供应商"');
-  expect(page).toContain("该供应商及其模型将一并删除，且无法恢复。");
+  expect(page).toContain("该供应商的模型配置会一并删除，且无法恢复。");
   expect(page).toContain('confirmText: "删除"');
   expect(page).toContain("danger: true");
   expect(page).not.toContain("if (!confirm(`删除供应商“${provider.name}”");
@@ -250,7 +250,7 @@ test("供应商编辑抽屉将操作固定在 Drawer footer", () => {
 
 test("供应商页面的页面级命令使用简短文案", () => {
   const page = pageSource();
-  expect(page).toMatch(/@click="newProvider"\s*>\s*新增\s*<\/Button\s*>/);
+  expect(page).toMatch(/@click="newProvider"\s*>\s*新建供应商\s*<\/Button\s*>/);
   expect(page).toContain('pending ? "保存中..." : "保存"');
   expect(providerSource).not.toContain("<template #title>新增模型</template>");
 });

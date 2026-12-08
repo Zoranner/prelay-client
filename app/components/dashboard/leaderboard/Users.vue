@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: "DashboardUsersLeaderboard" });
 
-import { Avatar, Card, Skeleton } from "@stellar/ui";
+import { Avatar, Card, EmptyState, Skeleton } from "@stellar/ui";
 
 import type { UserLeaderboardEntry } from "~/types/relay";
 import { identityAvatarSrc } from "~/utils/ui/avatar";
@@ -28,6 +28,12 @@ const props = defineProps<{
         avatar
         avatar-size="large"
         animated
+      />
+      <EmptyState
+        v-else-if="!props.rows.length"
+        size="small"
+        icon="ph:tray"
+        title="暂无用户数据"
       />
       <ol v-else class="user-leaderboard__list">
         <li

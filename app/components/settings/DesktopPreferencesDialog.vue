@@ -80,7 +80,7 @@ async function save() {
 <template>
   <Modal
     :visible="visible"
-    title="设置"
+    title="桌面设置"
     size="large"
     :blocked="loading || saving || isDirty"
     :show-cancel="false"

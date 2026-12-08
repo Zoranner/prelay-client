@@ -142,10 +142,10 @@ test("客户端更新在检查、下载和待安装之间保持明确状态", ()
     /async function defer\(\)[\s\S]{0,400}"client_update_defer"/,
   );
   expect(update).toContain("void defer()");
-  expect(dialog).toContain('title="新版本已就绪"');
+  expect(dialog).toContain('title="安装更新"');
   expect(dialog).toContain("稍后安装");
   expect(dialog).toMatch(
-    /Prelay\s+\{\{\s+version\s+\}\}\s+已下载，安装时将短暂退出，不影响其他智能体和正在进行的对话及调用。/,
+    /Prelay\s+\{\{\s+version\s+\}\}\s+已下载。安装会重启客户端，不影响正在进行的调用。/,
   );
   expect(dialog).not.toContain("client-update-dialog__notice");
 });

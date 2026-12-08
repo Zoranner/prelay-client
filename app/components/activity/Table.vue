@@ -4,6 +4,7 @@ defineOptions({ name: "ActivityRequestsTable" });
 import type { Activity } from "~/types/relay";
 import {
   Button,
+  EmptyState,
   Icon,
   Modal,
   RadioGroup,
@@ -150,7 +151,6 @@ function updateLimit(value: string | number | boolean | null) {
         class="activity-table__grid"
         :columns="requestColumns"
         :data="tableRows"
-        empty-text="暂无活动"
         :loading="pending"
         layout="fixed"
         row-key="id"
@@ -158,6 +158,14 @@ function updateLimit(value: string | number | boolean | null) {
         virtual
         :estimated-row-height="ACTIVITY_ROW_HEIGHT"
       >
+        <template #empty>
+          <EmptyState
+            size="small"
+            icon="ph:tray"
+            title="暂无活动"
+            description="当前时间范围内没有调用记录"
+          />
+        </template>
         <template #cell-endpoint_name="{ row }">
           <span
             class="activity-content-nowrap"
@@ -201,7 +209,7 @@ function updateLimit(value: string | number | boolean | null) {
               square
               size="tiny"
               variant="text"
-              icon="ph:info"
+              icon="ph:bug"
               aria-label="查看活动错误"
               title="查看活动错误"
               @click="openError(row)"
@@ -253,7 +261,7 @@ function updateLimit(value: string | number | boolean | null) {
 
   <Modal
     v-model:visible="errorDialogOpen"
-    title="活动错误"
+    title="错误详情"
     size="large"
     :show-cancel="false"
     :show-confirm="false"
@@ -261,14 +269,15 @@ function updateLimit(value: string | number | boolean | null) {
     <div v-if="selectedError" class="activity-error-detail">
       <dl>
         <div>
-          <dt>HTTP 状态</dt>
+          <dt>状态码</dt>
           <dd>{{ selectedError.http_status ?? "-" }}</dd>
         </div>
         <div>
-          <dt>错误</dt>
+          <dt>错误信息</dt>
           <dd>
             {{
-              activityErrorText(selectedError.error_code) ?? "活动记录失败。"
+              activityErrorText(selectedError.error_code) ??
+              "该活动未返回可识别的错误信息。"
             }}
           </dd>
         </div>

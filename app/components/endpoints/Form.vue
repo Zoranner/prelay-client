@@ -280,7 +280,7 @@ function submit() {
           <span>{{ modelGroups.length }} 个</span>
           <EndpointMappingPicker
             :open="showAddModel"
-            title="新增模型"
+            title="添加模型"
             v-model:provider-id="newModelForm.provider_id"
             v-model:upstream-model="newModelForm.upstream_model"
             :provider-options="providerOptions"
@@ -299,7 +299,7 @@ function submit() {
               semantic="primary"
               variant="solid"
               icon="ph:plus"
-              >新增</Button
+              >添加</Button
             >
           </EndpointMappingPicker>
         </div>
@@ -319,7 +319,7 @@ function submit() {
               <small>{{ group.mappings.length }} 个供应商</small>
               <EndpointMappingPicker
                 :open="activeProviderGroup === group.name"
-                title="新增供应商"
+                title="新建供应商"
                 v-model:provider-id="newProviderForm.provider_id"
                 v-model:upstream-model="newProviderForm.upstream_model"
                 :provider-options="providerOptions"
@@ -364,7 +364,12 @@ function submit() {
             @remove="removeModel(mapping.index)"
           />
         </div>
-        <EmptyState v-if="!models.length" size="small" title="暂无模型" />
+        <EmptyState
+          v-if="!models.length"
+          size="small"
+          icon="ph:tray"
+          title="暂无模型"
+        />
       </div>
     </section>
   </form>

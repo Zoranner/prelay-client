@@ -65,7 +65,7 @@ test("供应商和接入点表单保留历史业务字段，并用 Stellar UI �
   expect(providerForm).toContain("<Input");
   expect(providerForm).toContain("<Select");
   expect(endpointForm).toContain("newModelForm");
-  expect(endpointForm).toContain("新增模型");
+  expect(endpointForm).toContain("添加模型");
   expect(endpointForm).toContain("<Select");
 });
 

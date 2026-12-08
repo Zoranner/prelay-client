@@ -1,7 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: "EndpointList" });
 
-import { Button, Table, TagGroup } from "@stellar/ui";
+import { Button, EmptyState, Table, TagGroup } from "@stellar/ui";
 import type { RelayEndpoint } from "~/types/relay";
 import { groupEndpointModels } from "~/utils/model/endpoints";
 
@@ -47,12 +47,19 @@ function modelLabels(row: EndpointRow) {
     :columns="columns"
     class="endpoint-table"
     :data="rows"
-    empty-text="暂无接入点"
     :loading="pending"
     layout="auto"
     row-key="id"
     fixed-header
   >
+    <template #empty>
+      <EmptyState
+        size="small"
+        icon="ph:tray"
+        title="暂无接入点"
+        description="当前没有已创建的接入点"
+      />
+    </template>
     <template #cell-name="{ row }">
       <div class="endpoint-name">
         <span>{{ row.name }}</span>
@@ -80,8 +87,8 @@ function modelLabels(row: EndpointRow) {
           size="small"
           icon="ph:key"
           :disabled="pending"
-          aria-label="重置 API Token"
-          title="重置 API Token"
+          aria-label="重置 Token"
+          title="重置 Token"
           @click.stop="emit('regenerate', row)"
         />
         <Button

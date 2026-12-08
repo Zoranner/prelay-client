@@ -81,8 +81,10 @@ test("活动页只读取和展示活动明细", () => {
   expect(table).toContain(':estimated-row-height="ACTIVITY_ROW_HEIGHT"');
   expect(table).toContain("activity-table__grid");
   expect(tableStyles).not.toMatch(/\.activity-table__grid\s*\{[^}]*overflow/);
-  expect(table).not.toContain("<EmptyState");
-  expect(table).toContain('empty-text="暂无活动"');
+  expect(table).toContain("<template #empty>");
+  expect(table).toContain("<EmptyState");
+  expect(table).toContain('title="暂无活动"');
+  expect(table).toContain("当前时间范围内没有调用记录");
   expect(table).toContain(':loading="pending"');
   expect(table).toContain("RadioGroup");
   expect(table).toContain('variant="button"');

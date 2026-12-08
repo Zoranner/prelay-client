@@ -18,8 +18,8 @@ const { bootstrap, setBootstrap } = useRelayStore();
 const extensionSyncing = useExtensionCatalog().syncing;
 const navigation = [
   { label: "仪表盘", path: "/", icon: "ph:squares-four" },
-  { label: "供应商", path: "/providers", icon: "ph:plugs-connected" },
-  { label: "接入点", path: "/endpoints", icon: "ph:key" },
+  { label: "供应商", path: "/providers", icon: "ph:buildings" },
+  { label: "接入点", path: "/endpoints", icon: "ph:door-open" },
   { label: "智能体", path: "/agents", icon: "ph:robot" },
   { label: "扩展", path: "/extensions", icon: "ph:storefront" },
   { label: "活动", path: "/stats", icon: "ph:chart-line-up" },

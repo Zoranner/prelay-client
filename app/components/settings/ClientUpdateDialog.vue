@@ -41,7 +41,7 @@ onBeforeUnmount(() => exitRegistration?.unregister());
 <template>
   <Modal
     :visible="visible"
-    title="新版本已就绪"
+    title="安装更新"
     size="small"
     :blocked="clientUpdate.installing.value"
     :show-cancel="false"
@@ -53,10 +53,10 @@ onBeforeUnmount(() => exitRegistration?.unregister());
     <p class="client-update-dialog__copy">
       Prelay
       {{ version }}
-      已下载，安装时将短暂退出，不影响其他智能体和正在进行的对话及调用。
+      已下载。安装会重启客户端，不影响正在进行的调用。
     </p>
     <p v-if="updateError" class="client-update-dialog__error">
-      上次安装未能启动，可以重试。
+      上次安装未启动，可以重试。
     </p>
 
     <template #footer>
