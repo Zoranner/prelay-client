@@ -10,10 +10,7 @@ export function useAgentWorkspace() {
     useAgentStatus();
   const items = useState<AgentItem[]>("agent-workspace-items", () => []);
   const itemsLoaded = useState("agent-workspace-items-loaded", () => false);
-  const itemsLoading = useState(
-    "agent-workspace-items-loading",
-    () => false,
-  );
+  const itemsLoading = useState("agent-workspace-items-loading", () => false);
   const settings = useState<CodexSettings | null>(
     "agent-workspace-settings",
     () => null,

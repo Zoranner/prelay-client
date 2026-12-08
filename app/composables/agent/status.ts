@@ -8,14 +8,8 @@ export function useAgentStatus() {
     "agent-workspace-status",
     () => null,
   );
-  const statusLoaded = useState(
-    "agent-workspace-status-loaded",
-    () => false,
-  );
-  const statusLoading = useState(
-    "agent-workspace-status-loading",
-    () => false,
-  );
+  const statusLoaded = useState("agent-workspace-status-loaded", () => false);
+  const statusLoading = useState("agent-workspace-status-loading", () => false);
 
   async function refreshAgentStatus(): Promise<AgentStatus | null> {
     if (statusRequest) return statusRequest;

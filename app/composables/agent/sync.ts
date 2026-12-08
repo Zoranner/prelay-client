@@ -1,9 +1,5 @@
 import { useNotification } from "@stellar/ui";
-import type {
-  AgentStatus,
-  CodexSettings,
-  RelayEndpoint,
-} from "~/types/relay";
+import type { AgentStatus, CodexSettings, RelayEndpoint } from "~/types/relay";
 import { codexConnectionFor } from "~/utils/agent/connections";
 import { agentDefinition } from "~/utils/agent/client";
 import { modelCatalogEntry, useModelCatalog } from "~/stores/modelCatalog";
@@ -90,7 +86,12 @@ export function useAgentSync() {
     const selection = agentModelFallback(endpoint, settings.model);
     if (!selection) return { status: "skipped" };
 
-    const request = buildCodexRequest(settings, selection.model, endpoint, relayUrl);
+    const request = buildCodexRequest(
+      settings,
+      selection.model,
+      endpoint,
+      relayUrl,
+    );
     const changed = await invokeLocalCommand<boolean>(
       "agent_settings_save",
       request,

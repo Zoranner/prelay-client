@@ -90,9 +90,7 @@ export function useAgentSettings(options: AgentSettingsOptions) {
   const draft = reactive(createCodexSettingsDraft());
   const showSettings = ref(false);
   const selectedEndpoint = computed(() =>
-    options.endpoints.value.find(
-      (endpoint) => endpoint.id === draft.endpoint,
-    ),
+    options.endpoints.value.find((endpoint) => endpoint.id === draft.endpoint),
   );
   function endpointOptionsForClient() {
     const endpointOptions = options.endpoints.value.map((endpoint) => ({

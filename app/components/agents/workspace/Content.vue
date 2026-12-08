@@ -50,11 +50,7 @@ function updateActiveSection(value: string | number | boolean | null) {
 <template>
   <WorkspaceLayout :ready="ready">
     <template #status>
-      <Loading
-        v-if="!statusLoaded"
-        visible
-        text="正在检测智能体安装状态..."
-      />
+      <Loading v-if="!statusLoaded" visible text="正在检测智能体安装状态..." />
       <Loading
         v-else-if="contentLoading"
         visible

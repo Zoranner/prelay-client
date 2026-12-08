@@ -61,12 +61,7 @@ function toggle(user: EditableShare) {
       </span>
     </Button>
   </div>
-  <EmptyState
-    v-else
-    size="small"
-    icon="ph:tray"
-    title="暂无可共享的用户"
-  />
+  <EmptyState v-else size="small" icon="ph:tray" title="暂无可共享的用户" />
 </template>
 
 <style scoped>

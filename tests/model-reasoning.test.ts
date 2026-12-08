@@ -54,23 +54,17 @@ describe("reasoning effort adapter", () => {
   test("omits an empty reasoning override from the payload", () => {
     const draft = createCodexSettingsDraft();
 
-    expect(codexSettingsPayload(draft)).not.toHaveProperty(
-      "reasoningEffort",
-    );
+    expect(codexSettingsPayload(draft)).not.toHaveProperty("reasoningEffort");
 
     draft.reasoningEffort = "  \t";
-    expect(codexSettingsPayload(draft)).not.toHaveProperty(
-      "reasoningEffort",
-    );
+    expect(codexSettingsPayload(draft)).not.toHaveProperty("reasoningEffort");
   });
 
   test("omits the rules text from the settings payload", () => {
     const draft = createCodexSettingsDraft();
     draft.rules = "# Managed\n";
 
-    expect(codexSettingsPayload(draft)).not.toHaveProperty(
-      "rules",
-    );
+    expect(codexSettingsPayload(draft)).not.toHaveProperty("rules");
   });
 
   test("preserves an explicit max reasoning override in the payload", () => {

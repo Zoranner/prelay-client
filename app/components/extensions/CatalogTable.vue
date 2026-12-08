@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import { Button, EmptyState, Table, TagGroup, useNotification } from "@stellar/ui";
+import {
+  Button,
+  EmptyState,
+  Table,
+  TagGroup,
+  useNotification,
+} from "@stellar/ui";
 import type { ExtensionCatalogPackage } from "~/types/relay";
 import ExtensionInstallationScope from "~/components/extensions/install/Scope.vue";
 import { extensionArtifactLabels } from "~/utils/extension/artifacts";

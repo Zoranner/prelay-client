@@ -35,8 +35,8 @@ const sectionOptions: Array<{
   { value: "rule", label: "规则", icon: "ph:notebook" },
   { value: "plugin", label: "插件", icon: "ph:package" },
 ];
-const agentInstalled = computed(
-  () => Boolean(agentWorkspace.status.value?.installed),
+const agentInstalled = computed(() =>
+  Boolean(agentWorkspace.status.value?.installed),
 );
 
 function updateSection(value: string | number | boolean | null) {
