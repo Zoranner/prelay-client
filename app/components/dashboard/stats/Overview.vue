@@ -43,12 +43,12 @@ const metrics = computed(() => [
   {
     title: "输入 Token",
     value: formatTokens(props.overview?.input_tokens ?? 0),
-    icon: "ph:arrow-down-left",
+    icon: "ph:download-simple",
   },
   {
     title: "输出 Token",
     value: formatTokens(props.overview?.output_tokens ?? 0),
-    icon: "ph:arrow-up-right",
+    icon: "ph:upload-simple",
   },
   {
     title: "缓存命中率",
