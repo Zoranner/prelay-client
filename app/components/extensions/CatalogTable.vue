@@ -7,7 +7,6 @@ import {
   useNotification,
 } from "@stellar/ui";
 import type { ExtensionCatalogPackage } from "~/types/relay";
-import ExtensionInstallationScope from "~/components/extensions/install/Scope.vue";
 import { extensionArtifactLabels } from "~/utils/extension/artifacts";
 import { CONTENTS_COLUMN_WIDTH } from "~/utils/ui/tableLayout";
 
@@ -107,7 +106,6 @@ type ExtensionColumn = {
 const baseColumns: ExtensionColumn[] = [
   { key: "name", title: "名称", width: 180, ellipsis: true },
   { key: "version", title: "版本", width: 112, ellipsis: true },
-  { key: "installation", title: "安装状态", width: 140 },
   { key: "source", title: "仓库地址", minWidth: 240, ellipsis: true },
   {
     key: "actions",
@@ -155,9 +153,6 @@ const columns = computed(() => {
     </template>
     <template v-if="showContents" #cell-contents="{ row }">
       <TagGroup :items="extensionArtifactLabels(row.artifacts)" />
-    </template>
-    <template #cell-installation="{ row }">
-      <ExtensionInstallationScope :package="row" />
     </template>
     <template #cell-source="{ row }">
       <div class="extension-catalog-source">

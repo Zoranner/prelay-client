@@ -9,13 +9,11 @@ const source = (path: string) =>
 
 test("扩展表格显示名称、版本和可复制的仓库地址", () => {
   const catalogTable = source("components/extensions/CatalogTable.vue");
-  const installationScope = source("components/extensions/install/Scope.vue");
 
   expect(catalogTable).toContain("function repositoryUrl");
   expect(catalogTable).toContain("function copyRepositoryUrl");
   expect(catalogTable).toContain('key: "name", title: "名称"');
   expect(catalogTable).toContain('key: "source", title: "仓库地址"');
-  expect(catalogTable).toContain('key: "installation", title: "安装状态"');
   expect(catalogTable).toContain("#cell-name");
   expect(catalogTable).toContain("#cell-contents");
   expect(catalogTable).toContain("#cell-source");
@@ -56,12 +54,8 @@ test("扩展表格显示名称、版本和可复制的仓库地址", () => {
   expect(catalogTable).toContain('label: "等待中"');
   expect(catalogTable).toContain('label: "更新中"');
   expect(catalogTable).not.toContain("updateFirst");
-  expect(catalogTable).toContain("<ExtensionInstallationScope");
-  expect(
-    catalogTable.indexOf('key: "installation", title: "安装状态"'),
-  ).toBeLessThan(catalogTable.indexOf('key: "source", title: "仓库地址"'));
-  expect(installationScope).toContain("agentDefinition.label");
-  expect(installationScope).toContain("package.installed");
+  expect(catalogTable).not.toContain("安装状态");
+  expect(catalogTable).not.toContain("ExtensionInstallationScope");
 });
 
 test("扩展页独立成页并沿用统一分类表格与单层操作表面", () => {
