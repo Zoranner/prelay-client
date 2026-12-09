@@ -2,9 +2,10 @@ use std::path::PathBuf;
 
 use crate::{
     extensions::{
-        install_extension, list_extensions, read_extension_readme, read_mcp_install_manifest,
-        uninstall_extension, CatalogKind, ExtensionCatalogSnapshot, ExtensionInstallRequest,
-        ExtensionInstallResult, ExtensionPackage, McpInstallPreview, SyncProgressEvent, SYNC_EVENT,
+        install_extension, list_extensions, read_extension_readme, read_install_preview,
+        uninstall_extension, CatalogKind, ExtensionCatalogSnapshot, ExtensionInstallPreview,
+        ExtensionInstallRequest, ExtensionInstallResult, ExtensionPackage, SyncProgressEvent,
+        SYNC_EVENT,
     },
     relay::client::ClientError,
     NativeState,
@@ -34,11 +35,12 @@ pub async fn extension_readme(
 }
 
 #[tauri::command]
-pub async fn extensions_mcp_preview(
+pub async fn extensions_install_preview(
     state: tauri::State<'_, NativeState>,
     package: ExtensionPackage,
-) -> Result<McpInstallPreview, ClientError> {
-    read_mcp_install_manifest(&state, &package).await
+) -> Result<ExtensionInstallPreview, ClientError> {
+    let home = user_home()?;
+    read_install_preview(&home, &state, &package).await
 }
 
 #[tauri::command]

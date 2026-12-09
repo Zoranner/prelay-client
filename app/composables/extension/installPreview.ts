@@ -1,57 +1,49 @@
 import type {
   ExtensionCatalogPackage,
-  ExtensionMcpPreview,
+  ExtensionInstallPreview,
 } from "~/types/relay";
-import { mcpPreviewMatchesExtension } from "~/utils/extension/mcpPreview";
+import { installPreviewMatchesExtension } from "~/utils/extension/installPreview";
 import { errorText, toRelayError } from "~/utils/errors";
 
 export function useExtensionInstallPreview() {
   const { invokeLocalCommand } = useLocalCommand();
-  const mcpPreview = ref<ExtensionMcpPreview | null>(null);
-  const mcpLoading = ref(false);
-  const mcpError = ref("");
+  const preview = ref<ExtensionInstallPreview | null>(null);
+  const loading = ref(false);
+  const error = ref("");
   let request = 0;
 
   function reset() {
-    mcpPreview.value = null;
-    mcpLoading.value = false;
-    mcpError.value = "";
+    preview.value = null;
+    loading.value = false;
+    error.value = "";
   }
 
   async function load(extension: ExtensionCatalogPackage | null) {
     const current = ++request;
     reset();
     if (!extension) return;
-    if (!extension.artifacts.some((artifact) => artifact.kind === "mcp")) {
-      return;
-    }
 
-    mcpLoading.value = true;
+    loading.value = true;
     try {
-      const preview = await invokeLocalCommand<ExtensionMcpPreview>(
-        "extensions_mcp_preview",
+      const value = await invokeLocalCommand<ExtensionInstallPreview>(
+        "extensions_install_preview",
         { package: extension },
         { notify: false, trackPending: false },
       );
-      if (
-        current === request &&
-        mcpPreviewMatchesExtension(preview, extension)
-      ) {
-        mcpPreview.value = preview;
+      if (current === request && installPreviewMatchesExtension(value, extension)) {
+        preview.value = value;
       }
     } catch (caught) {
-      if (current === request) {
-        mcpError.value = errorText(toRelayError(caught));
-      }
+      if (current === request) error.value = errorText(toRelayError(caught));
     } finally {
-      if (current === request) mcpLoading.value = false;
+      if (current === request) loading.value = false;
     }
   }
 
   return {
-    mcpPreview,
-    mcpLoading,
-    mcpError,
+    preview,
+    loading,
+    error,
     reset,
     load,
   };

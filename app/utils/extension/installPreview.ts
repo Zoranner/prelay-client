@@ -1,10 +1,10 @@
 import type {
   ExtensionCatalogPackage,
-  ExtensionMcpPreview,
+  ExtensionInstallPreview,
 } from "~/types/relay";
 
-export function mcpPreviewMatchesExtension(
-  preview: ExtensionMcpPreview,
+export function installPreviewMatchesExtension(
+  preview: ExtensionInstallPreview,
   extension: ExtensionCatalogPackage,
 ) {
   return (

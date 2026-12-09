@@ -349,33 +349,16 @@ export interface ExtensionPolicyOutcome {
   review: ExtensionHookReview[];
   error: ExtensionPolicyFailure | null;
 }
-export type ExtensionMcpTransport =
-  | {
-      type: "stdio";
-      command: string[];
-      cwd: string | null;
-      environment: Record<string, string>;
-      enabled: boolean;
-      timeoutMs: number | null;
-    }
-  | {
-      type: "http";
-      url: string;
-      headers: Record<string, string>;
-      enabled: boolean;
-      timeoutMs: number | null;
-    };
-
-export interface ExtensionMcpManifest {
-  name: string;
-  transport: ExtensionMcpTransport;
+export interface ExtensionPreviewArtifact {
+  kind: ExtensionArtifactKind;
+  items: string[];
 }
 
-export interface ExtensionMcpPreview {
+export interface ExtensionInstallPreview {
   name: string;
   version: string;
   commitSha: string;
-  manifest: ExtensionMcpManifest;
+  contents: ExtensionPreviewArtifact[];
 }
 
 export interface HookReviewItem {

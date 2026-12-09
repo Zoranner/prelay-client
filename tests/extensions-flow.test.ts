@@ -179,7 +179,10 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
     'props.extension?.installAction === "update"',
   );
   expect(installDrawer).toContain("`${actionLabel}扩展`");
-  expect(installDrawer).toContain("安装到智能体");
+  expect(installDrawer).toContain(
+    "扩展将安装到智能体，您可以在新会话中开始使用。",
+  );
+  expect(installDrawer).toContain("当前未安装智能体，无法安装扩展。");
   expect(installDrawer).toContain("props.agentInstalled");
   expect(installDrawer).toContain(':disabled="!canInstall"');
   expect(installDrawer).not.toContain("<MultiSelect");
@@ -197,58 +200,33 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(installDrawer).not.toContain("extensions_install");
   expect(installDrawer).not.toContain("mcpEnvironmentValues");
   expect(installDrawer).not.toContain("environment-values");
-  expect(installDrawer).toContain("McpInstallForm");
+  expect(installDrawer).not.toContain("McpInstallForm");
   expect(installDrawer).toContain("extension-install-drawer__footer");
   expect(installDrawer).toContain("extension-install-drawer__identity");
   expect(installDrawer).toContain("extension-install-drawer__identity-icon");
   expect(installDrawer).toContain("extension-install-drawer__identity-name");
   expect(installDrawer).toContain("extension-install-drawer__identity-version");
-  expect(installDrawer).toContain(
-    "extension-install-drawer__identity-transport",
-  );
   expect(installDrawer).toContain("kindIcon");
   expect(installDrawer).toContain("props.extension?.version");
-  expect((installDrawer.match(/<Tag/g) ?? []).length).toBe(1);
   expect(installDrawer).toContain("extension-install-drawer__preview");
-  expect(installDrawer).toContain("extension-install-drawer__target");
   expect(installDrawer).toMatch(
-    /extension-install-drawer__identity[\s\S]*extension-install-drawer__target[\s\S]*extension-install-drawer__preview[\s\S]*<template #footer>/,
+    /extension-install-drawer__identity[\s\S]*extension-install-drawer__intro[\s\S]*extension-install-drawer__preview[\s\S]*<template #footer>/,
   );
-  expect(installDrawer).not.toMatch(/<template #footer>[\s\S]*安装到智能体/);
+  expect(installDrawer).not.toMatch(/<template #footer>[\s\S]*无法安装/);
   expect(installDrawer).toMatch(
-    /\.extension-install-drawer__target \{[^}]*flex: 0 0 auto/,
+    /\.extension-install-drawer__intro \{[^}]*line-height: 1\.6/,
   );
   expect(installDrawer).toMatch(
     /\.extension-install-drawer__preview \{[^}]*overflow-y: auto/,
   );
-  const mcpInstallForm = source("components/extensions/install/McpForm.vue");
   const previewComposable = source("composables/extension/installPreview.ts");
-  expect(mcpInstallForm).not.toContain("<Badge");
-  expect(mcpInstallForm).not.toContain("mcp-install-identity");
-  expect(mcpInstallForm).toContain("mcp-install-spec");
-  expect(mcpInstallForm).toContain("mcp-install-items");
-  expect(mcpInstallForm).toContain("mcp-install-mapping");
-  expect(mcpInstallForm).toContain("argumentsList");
-  expect(mcpInstallForm).toContain("启动命令");
-  expect(mcpInstallForm).toContain("启动参数");
-  expect(mcpInstallForm).not.toContain("CodeBlock");
-  expect(mcpInstallForm).not.toContain("navigator.clipboard");
-  expect(mcpInstallForm).not.toContain("FormField");
-  expect(mcpInstallForm).not.toContain('type="password"');
-  expect(mcpInstallForm).toContain("mcp-install-environment__hint");
-  expect(mcpInstallForm).toContain("取值由本机环境变量提供");
-  expect(mcpInstallForm).toContain("mcp-install-environment__name");
-  expect(mcpInstallForm).toMatch(
-    /mcp-install-environment[\s\S]*grid-template-columns: minmax\(0, 1fr\)/,
-  );
-  expect(mcpInstallForm).not.toContain("mcp-install-environment-row");
-  expect(mcpInstallForm).not.toContain("mcp-install-argument-list");
-  expect(mcpInstallForm).not.toContain("mcp-install-command-block");
-  expect(installDrawer).not.toContain("mcpPreview.manifest.transport.enabled");
   expect(installDrawer).not.toContain("mcpRiskAccepted");
   expect(installDrawer).not.toContain("首次使用时可能下载依赖或启动本地进程。");
-  expect(previewComposable).toContain("extensions_mcp_preview");
-  expect(installDrawer).toContain("mcpPreview");
+  expect(previewComposable).toContain("extensions_install_preview");
+  expect(installDrawer).toContain("包含内容");
+  expect(installDrawer).toContain("extension-install-drawer__artifact-list");
+  expect(installDrawer).toContain("TagGroup");
+  expect(installDrawer).toContain("正在读取扩展内容...");
   expect(installDrawer).toContain("useExtensionInstallPreview");
   expect(previewComposable).not.toContain("extensions_skill_preview");
   expect(previewComposable).not.toContain("extensions_hook_preview");
@@ -261,14 +239,8 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(updates).toContain("async function refresh");
   expect(installDrawer).not.toContain('client !== "chatgpt"');
   expect(installJobs).toContain("MCP 服务");
-  expect(installDrawer).toContain("manifest.name");
-  expect(installDrawer).toContain("manifest.transport.type");
-  expect(mcpInstallForm).toContain("headers");
-  expect(mcpInstallForm).not.toContain("工作目录");
-  expect(mcpInstallForm).not.toContain("超时时间");
-  expect(mcpInstallForm).toContain('isStdio ? "启动配置" : "连接配置"');
-  expect(mcpInstallForm).toContain("环境变量");
-  expect(mcpInstallForm).toContain("var(--text-sm)");
+  expect(installDrawer).not.toContain("连接配置");
+  expect(installDrawer).not.toContain("服务地址");
   expect(installDrawer).toContain("var(--st-semantic-error)");
   expect(installDrawer).not.toContain("var(--font-size-sm)");
   expect(installDrawer).not.toContain("var(--st-text-warning)");

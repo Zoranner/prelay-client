@@ -17,11 +17,11 @@ pub(crate) mod uninstall;
 
 pub use catalog::{list_extensions, read_extension_readme, update_all_rules};
 pub use checks::spawn_update_checks;
-pub use install::{install_extension, read_mcp_install_manifest};
+pub use install::{install_extension, read_install_preview};
 pub use model::{
-    CatalogKind, ExtensionCatalogSnapshot, ExtensionInstallAction, ExtensionInstallRequest,
-    ExtensionInstallResult, ExtensionKind, ExtensionPackage, HookReviewItem, McpInstallPreview,
-    SyncPhase, SyncProgressEvent,
+    CatalogKind, ExtensionCatalogSnapshot, ExtensionInstallAction, ExtensionInstallPreview,
+    ExtensionInstallRequest, ExtensionInstallResult, ExtensionKind, ExtensionPackage,
+    ExtensionPreviewArtifact, HookReviewItem, SyncPhase, SyncProgressEvent,
 };
 pub use policy::{reconcile, PolicyOutcome};
 pub(crate) use uninstall::uninstall_extension;

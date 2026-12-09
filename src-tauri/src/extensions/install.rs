@@ -8,8 +8,8 @@ use super::{
     },
     mcp, mcp_manifest,
     model::{
-        ExtensionInstallRequest, ExtensionInstallResult, ExtensionPackage, HookReviewItem,
-        McpInstallPreview,
+        ExtensionInstallPreview, ExtensionInstallRequest, ExtensionInstallResult, ExtensionPackage,
+        ExtensionPreviewArtifact, HookReviewItem,
     },
     ownership::{self, Owner},
     rules, skills,
@@ -57,20 +57,11 @@ pub async fn install_extension(
     })
 }
 
-pub async fn read_mcp_install_manifest(
+pub async fn read_install_preview(
+    home: &Path,
     state: &NativeState,
     package: &ExtensionPackage,
-) -> Result<McpInstallPreview, ClientError> {
-    if !package
-        .artifacts
-        .iter()
-        .any(|artifact| artifact.kind == ExtensionKind::Mcp)
-    {
-        return Err(ClientError::new(
-            "invalid_request",
-            "只有包含 MCP 制品的扩展可以读取安装配置。",
-        ));
-    }
+) -> Result<ExtensionInstallPreview, ClientError> {
     let bundle: ExtensionInstallBundle = {
         let client = authenticated_api(state).await?;
         client
@@ -81,21 +72,58 @@ pub async fn read_mcp_install_manifest(
             .await?
     };
     validate_package_bundle(package, &bundle)?;
-    let artifact = bundle
-        .artifacts
-        .iter()
-        .find(|artifact| artifact.kind == ExtensionKind::Mcp)
-        .ok_or_else(|| ClientError::new("invalid_response", "安装包缺少 MCP 制品。"))?;
-    Ok(McpInstallPreview {
+    let mut contents = Vec::new();
+    for artifact in &bundle.artifacts {
+        match artifact.kind {
+            ExtensionKind::Skill => {
+                contents.push(ExtensionPreviewArtifact {
+                    kind: artifact.kind,
+                    items: skills::plan_skill_names(&artifact.files)?,
+                });
+            }
+            ExtensionKind::Mcp => {
+                let file = artifact
+                    .files
+                    .first()
+                    .ok_or_else(|| ClientError::new("invalid_response", "MCP 制品为空。"))?;
+                let manifest = mcp_manifest::read_mcp_manifest(file)?;
+                contents.push(ExtensionPreviewArtifact {
+                    kind: artifact.kind,
+                    items: vec![manifest.name.clone()],
+                });
+            }
+            ExtensionKind::Hook => {
+                let items = crate::extensions::hooks::plan_hooks(
+                    home,
+                    &bundle.name,
+                    &bundle.version.commit_sha,
+                    &artifact.files,
+                )?
+                .into_iter()
+                .map(|handler| match handler.matcher {
+                    Some(matcher) => format!("{} · {}", handler.event, matcher),
+                    None => handler.event,
+                })
+                .collect();
+                contents.push(ExtensionPreviewArtifact {
+                    kind: artifact.kind,
+                    items,
+                });
+            }
+            ExtensionKind::Rule => {
+                contents.push(ExtensionPreviewArtifact {
+                    kind: artifact.kind,
+                    items: Vec::new(),
+                });
+            }
+            ExtensionKind::Unknown => {}
+        }
+    }
+    Ok(ExtensionInstallPreview {
         name: bundle.name,
         version: bundle.version.tag,
         commit_sha: bundle.version.commit_sha,
-        manifest: mcp_manifest::read_mcp_manifest(
-            artifact
-                .files
-                .first()
-                .ok_or_else(|| ClientError::new("invalid_response", "MCP 制品为空。"))?,
-        )?,
+        contents,
     })
 }
 

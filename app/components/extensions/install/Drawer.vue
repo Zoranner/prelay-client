@@ -1,11 +1,14 @@
 <script setup lang="ts">
 defineOptions({ name: "ExtensionInstallDrawer" });
 
-import { Button, Icon, Loading, Drawer, Tag } from "@stellar/ui";
+import { Button, Icon, Loading, Drawer, TagGroup } from "@stellar/ui";
 import type { ExtensionCatalogPackage } from "~/types/relay";
-import McpInstallForm from "~/components/extensions/install/McpForm.vue";
-import { agentDefinition } from "~/utils/agent/client";
-import { mcpPreviewMatchesExtension } from "~/utils/extension/mcpPreview";
+import {
+  extensionArtifactIcon,
+  extensionArtifactLabel,
+  extensionArtifactSortKey,
+} from "~/utils/extension/artifacts";
+import { installPreviewMatchesExtension } from "~/utils/extension/installPreview";
 
 const visible = defineModel<boolean>("visible", { default: false });
 const props = defineProps<{
@@ -16,10 +19,10 @@ const emit = defineEmits<{
   install: [{ package: ExtensionCatalogPackage }];
 }>();
 const {
-  mcpPreview,
-  mcpLoading: mcpPreviewLoading,
-  mcpError: mcpPreviewError,
-  load: loadInstallPreviews,
+  preview,
+  loading: previewLoading,
+  error: previewError,
+  load: loadInstallPreview,
 } = useExtensionInstallPreview();
 const actionLabel = computed(() =>
   props.extension?.installAction === "update"
@@ -30,43 +33,33 @@ const actionLabel = computed(() =>
         ? "补装"
         : "安装",
 );
-const isMcp = computed(() =>
-  props.extension?.artifacts.some((artifact) => artifact.kind === "mcp"),
+const contents = computed(
+  () =>
+    preview.value?.contents
+      .filter((group) => group.items.length)
+      .sort(
+        (left, right) =>
+          extensionArtifactSortKey(left.kind) -
+          extensionArtifactSortKey(right.kind),
+      ) ?? [],
 );
 const kindIcon = computed(() => {
   const kind = props.extension?.catalogKind;
   if (!kind) return "";
-  return kind === "rule" ? "ph:notebook" : "ph:puzzle-piece";
-});
-const identityName = computed(() =>
-  isMcp.value
-    ? (mcpPreview.value?.manifest.name ?? "")
-    : (props.extension?.name ?? ""),
-);
-const identityVersion = computed(() =>
-  isMcp.value
-    ? (mcpPreview.value?.version ?? "")
-    : (props.extension?.version ?? ""),
-);
-const transportLabel = computed(() => {
-  if (!isMcp.value || !mcpPreview.value) return "";
-  return mcpPreview.value.manifest.transport.type === "stdio"
-    ? "STDIO"
-    : "HTTP";
+  return kind === "rule" ? "ph:notebook" : "ph:package";
 });
 const canInstall = computed(
   () =>
     props.agentInstalled &&
     Boolean(props.extension) &&
-    (!isMcp.value || Boolean(mcpPreview.value)),
+    Boolean(preview.value),
 );
 
 function submitInstall() {
   if (!props.extension || !canInstall.value) return;
   if (
-    isMcp.value &&
-    (!mcpPreview.value ||
-      !mcpPreviewMatchesExtension(mcpPreview.value, props.extension))
+    !preview.value ||
+    !installPreviewMatchesExtension(preview.value, props.extension)
   ) {
     return;
   }
@@ -85,7 +78,7 @@ watch(
     ] as const,
   async ([isVisible]) => {
     if (!isVisible) return;
-    await loadInstallPreviews(props.extension);
+    await loadInstallPreview(props.extension);
   },
 );
 </script>
@@ -99,52 +92,55 @@ watch(
     @update:visible="(nextVisible) => (visible = nextVisible)"
   >
     <div class="extension-install-drawer">
-      <header v-if="identityName" class="extension-install-drawer__identity">
+      <header v-if="extension" class="extension-install-drawer__identity">
         <span
           v-if="kindIcon"
           class="extension-install-drawer__identity-icon"
           aria-hidden="true"
         >
-          <Icon :icon="kindIcon" size="16" />
+          <Icon :icon="kindIcon" size="20" />
         </span>
         <div class="extension-install-drawer__identity-body">
           <h2 class="extension-install-drawer__identity-name">
-            {{ identityName }}
+            {{ extension.name }}
           </h2>
           <span
-            v-if="identityVersion"
+            v-if="extension.version"
             class="extension-install-drawer__identity-version"
           >
-            {{ identityVersion }}
+            {{ extension.version }}
           </span>
         </div>
-        <Tag
-          v-if="transportLabel"
-          class="extension-install-drawer__identity-transport"
-          semantic="info"
-          size="small"
-        >
-          {{ transportLabel }}
-        </Tag>
       </header>
-      <div class="extension-install-drawer__target">
-        <span class="extension-install-drawer__target-label">安装到智能体</span>
-        <div class="extension-install-drawer__target-agent">
-          <span>{{ agentDefinition.label }}</span>
-          <span
-            v-if="!agentInstalled"
-            class="extension-install-drawer__target-hint"
-          >
-            未检测到智能体
-          </span>
-        </div>
-      </div>
-      <div v-if="isMcp" class="extension-install-drawer__preview">
-        <Loading v-if="mcpPreviewLoading" visible text="正在读取 MCP 配置..." />
-        <McpInstallForm v-else-if="mcpPreview" :preview="mcpPreview" />
-        <p v-else class="extension-install-drawer__error">
-          {{ mcpPreviewError }}
+      <p v-if="agentInstalled" class="extension-install-drawer__intro">
+        扩展将安装到智能体，您可以在新会话中开始使用。
+      </p>
+      <p v-else class="extension-install-drawer__error">
+        当前未安装智能体，无法安装扩展。
+      </p>
+      <div class="extension-install-drawer__preview">
+        <Loading v-if="previewLoading" visible text="正在读取扩展内容..." />
+        <p v-else-if="previewError" class="extension-install-drawer__error">
+          {{ previewError }}
         </p>
+        <template v-else>
+          <section v-if="contents.length" class="extension-install-drawer__section">
+            <h3 class="extension-install-drawer__section-title">包含内容</h3>
+            <div class="extension-install-drawer__artifact-list">
+              <div
+                v-for="group in contents"
+                :key="group.kind"
+                class="extension-install-drawer__artifact"
+              >
+                <span class="extension-install-drawer__artifact-kind">
+                  <Icon :icon="extensionArtifactIcon(group.kind)" size="14" />
+                  {{ extensionArtifactLabel(group.kind) }}
+                </span>
+                <TagGroup :items="group.items" />
+              </div>
+            </div>
+          </section>
+        </template>
       </div>
     </div>
     <template #footer>
@@ -176,55 +172,31 @@ watch(
   padding: var(--spacing-lg);
 }
 
-.extension-install-drawer__target {
-  display: flex;
-  flex: 0 0 auto;
-  min-width: 0;
-  align-items: center;
-  gap: var(--spacing-md);
-}
-
-.extension-install-drawer__target-label {
-  color: var(--st-text-secondary);
-  font-size: var(--text-sm);
-}
-
-.extension-install-drawer__target-agent {
-  display: flex;
-  align-items: baseline;
-  gap: var(--spacing-sm);
-  color: var(--st-text-primary);
-}
-
-.extension-install-drawer__target-hint {
-  color: var(--st-text-muted);
-  font-size: var(--text-sm);
-}
-
 .extension-install-drawer__identity {
-  display: flex;
+  display: grid;
   min-width: 0;
-  align-items: center;
+  grid-template-columns: 45px minmax(0, 1fr);
+  align-items: start;
   gap: var(--spacing-md);
 }
 
 .extension-install-drawer__identity-icon {
-  display: flex;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
-  align-items: center;
-  justify-content: center;
+  display: grid;
+  width: 45px;
+  height: 45px;
+  place-items: center;
   border: 1px solid var(--st-border-divider);
   border-radius: var(--radius-md);
   background: var(--st-bg-surface);
-  color: var(--st-text-secondary);
+  color: var(--st-primary);
 }
 
 .extension-install-drawer__identity-body {
   display: grid;
   min-width: 0;
-  gap: var(--spacing-2xs);
+  min-height: 42px;
+  align-content: center;
+  gap: var(--spacing-xs);
 }
 
 .extension-install-drawer__identity-name {
@@ -234,23 +206,32 @@ watch(
   color: var(--st-text-primary);
   font-size: 16px;
   font-weight: 600;
+  line-height: 1.2;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .extension-install-drawer__identity-version {
+  justify-self: start;
   min-width: 0;
+  padding: 1px 6px;
+  border: 1px solid var(--st-border-divider);
+  border-radius: var(--radius-sm);
+  background: var(--st-bg-surface);
   overflow: hidden;
-  color: var(--st-text-muted);
+  color: var(--st-text-secondary);
   font-family: var(--font-family-mono);
-  font-size: var(--text-xs);
+  font-size: 11px;
+  line-height: 1.6;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.extension-install-drawer__identity-transport {
-  flex: 0 0 auto;
-  margin-left: auto;
+.extension-install-drawer__intro {
+  margin: 0;
+  color: var(--st-text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.6;
 }
 
 .extension-install-drawer__preview {
@@ -258,6 +239,48 @@ watch(
   min-width: 0;
   flex: 1 1 auto;
   overflow-y: auto;
+}
+
+.extension-install-drawer__section {
+  display: grid;
+  gap: var(--spacing-sm);
+}
+
+.extension-install-drawer__section + .extension-install-drawer__section {
+  margin-top: var(--spacing-xl);
+}
+
+.extension-install-drawer__section-title {
+  margin: 0;
+  color: var(--st-text-secondary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.extension-install-drawer__artifact-list {
+  border: 1px solid var(--st-border-divider);
+  border-radius: var(--radius-md);
+  background: var(--st-bg-surface);
+}
+
+.extension-install-drawer__artifact {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: center;
+  gap: var(--spacing-md);
+  padding: var(--spacing-sm) var(--spacing-md);
+}
+
+.extension-install-drawer__artifact + .extension-install-drawer__artifact {
+  border-top: 1px solid var(--st-border-divider);
+}
+
+.extension-install-drawer__artifact-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--spacing-xs);
+  color: var(--st-text-muted);
+  font-size: var(--text-sm);
 }
 
 .extension-install-drawer__footer {

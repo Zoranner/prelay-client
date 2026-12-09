@@ -89,9 +89,16 @@ pub struct HookReviewItem {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct McpInstallPreview {
+pub struct ExtensionPreviewArtifact {
+    pub kind: ExtensionKind,
+    pub items: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExtensionInstallPreview {
     pub name: String,
     pub version: String,
     pub commit_sha: String,
-    pub manifest: prelay_protocol::ExtensionMcpManifest,
+    pub contents: Vec<ExtensionPreviewArtifact>,
 }

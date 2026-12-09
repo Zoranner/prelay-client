@@ -47,6 +47,12 @@ pub(crate) fn preflight_skill_files(
     Ok(skill_install_plan(&contents))
 }
 
+/// 安装预览只需要 Skill 目录名，不写入宿主目录。
+pub(crate) fn plan_skill_names(files: &[ExtensionFile]) -> Result<Vec<String>, ClientError> {
+    let contents = skill_install_contents(files)?;
+    Ok(contents.roots.into_iter().collect())
+}
+
 pub(super) fn install_skill_files(
     target_root: &Path,
     package: &str,

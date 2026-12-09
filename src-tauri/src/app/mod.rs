@@ -50,7 +50,7 @@ pub fn run() {
             crate::commands::agents::agent_endpoint_links_get,
             crate::commands::extensions::extensions_list,
             crate::commands::extensions::extension_readme,
-            crate::commands::extensions::extensions_mcp_preview,
+            crate::commands::extensions::extensions_install_preview,
             crate::commands::extensions::extensions_install,
             crate::commands::extensions::extensions_policy_sync,
             crate::commands::extensions::extensions_uninstall,

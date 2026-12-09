@@ -13,7 +13,7 @@ export type LocalCommand =
   | "agent_endpoint_links_get"
   | "extensions_list"
   | "extension_readme"
-  | "extensions_mcp_preview"
+  | "extensions_install_preview"
   | "extensions_install"
   | "extensions_policy_sync"
   | "extensions_uninstall";
