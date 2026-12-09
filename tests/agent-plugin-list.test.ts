@@ -20,7 +20,7 @@ test("插件列表按安装包呈现版本、内容和位置", () => {
   expect(source).not.toContain("<Table");
   expect(source).toContain("AgentItemRow");
   expect(source).toContain('class="agent-item-list"');
-  expect(source).toContain('icon="ph:puzzle-piece"');
+  expect(source).toContain('icon="ph:package"');
   expect(source).toContain("agent-meta-badge");
   expect(source).toContain("item.artifacts");
   expect(source).toContain("agent-artifact-lines");

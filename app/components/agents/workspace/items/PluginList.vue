@@ -26,7 +26,7 @@ const emit = defineEmits<{
         :key="item.name"
         :item="item"
         :primary="item.name"
-        icon="ph:puzzle-piece"
+        icon="ph:package"
         :pending="pending"
         @uninstall="emit('uninstall', $event)"
       >

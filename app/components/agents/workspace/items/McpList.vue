@@ -26,7 +26,7 @@ function transportLabel(transport: string | null) {
         :key="item.name"
         :item="item"
         :primary="item.name"
-        icon="ph:terminal-window"
+        icon="ph:plugs-connected"
         :pending="pending"
         @uninstall="emit('uninstall', $event)"
       >

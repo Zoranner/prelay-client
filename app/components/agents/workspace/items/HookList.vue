@@ -56,7 +56,7 @@ const groups = computed(() => {
           :key="agentItemKey(item)"
           :item="item"
           :primary="hookMatcher(item) || '未限定'"
-          icon="ph:webhooks-logo"
+          icon="ph:lightning"
           :pending="pending"
           @uninstall="emit('uninstall', $event)"
         >

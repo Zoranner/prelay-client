@@ -56,7 +56,6 @@ test("Nuxt 启动扫描能够发现宿主源码中的字面量图标", async () 
 
   expect(icons).toContain("ph:sliders-horizontal");
   expect(icons).toContain("ph:notebook");
-  expect(icons).toContain("ph:terminal-window");
   expect(icons).toContain("ph:book-open-text");
   expect(icons).toContain("ph:package");
   expect(icons).toContain("ph:plugs-connected");

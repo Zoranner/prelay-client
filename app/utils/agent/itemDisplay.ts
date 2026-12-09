@@ -6,10 +6,10 @@ export function agentItemKindLabel(kind: AgentItem["kind"]) {
 
 export function agentItemKindIcon(kind: AgentItem["kind"]) {
   return {
-    plugin: "ph:puzzle-piece",
-    mcp: "ph:terminal-window",
+    plugin: "ph:package",
+    mcp: "ph:plugs-connected",
     skill: "ph:book-open-text",
-    hook: "ph:webhooks-logo",
+    hook: "ph:lightning",
   }[kind];
 }
 
