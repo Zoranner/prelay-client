@@ -219,24 +219,30 @@ function updateLimit(value: string | number | boolean | null) {
         <template #cell-input="{ row }">
           <div class="activity-metric">
             <span class="activity-metric__value">
-              <Icon icon="ph:arrow-down" />
+              <Icon icon="ph:arrow-down-left" />
               {{ formatMetric(row.input_tokens) }}
             </span>
-            <span class="activity-metric__detail">
+            <span
+              class="activity-metric__detail"
+              :title="`缓存读 ${formatMetric(row.cache_read_tokens)}`"
+            >
               <Icon icon="ph:database" />
-              缓存读 {{ formatMetric(row.cache_read_tokens) }}
+              {{ formatMetric(row.cache_read_tokens) }}
             </span>
           </div>
         </template>
         <template #cell-output="{ row }">
           <div class="activity-metric">
             <span class="activity-metric__value">
-              <Icon icon="ph:arrow-up" />
+              <Icon icon="ph:arrow-up-right" />
               {{ formatMetric(row.output_tokens) }}
             </span>
-            <span class="activity-metric__detail">
+            <span
+              class="activity-metric__detail"
+              :title="`缓存写 ${formatMetric(row.cache_write_tokens)}`"
+            >
               <Icon icon="ph:database" />
-              缓存写 {{ formatMetric(row.cache_write_tokens) }}
+              {{ formatMetric(row.cache_write_tokens) }}
             </span>
           </div>
         </template>
