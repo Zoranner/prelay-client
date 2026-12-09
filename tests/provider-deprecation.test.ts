@@ -24,7 +24,8 @@ test("供应商列表用删除线展示弃用状态并允许打开只读配置",
 });
 
 test("新建供应商不再提供弃用类型", () => {
-  expect(formLogic).toContain("!option.deprecated");
+  expect(formLogic).toContain("selectableProviderTemplates");
+  expect(templatesSource).toContain("!template.deprecated");
   expect(templatesSource).toContain("deprecated: provider.deprecated");
 });
 

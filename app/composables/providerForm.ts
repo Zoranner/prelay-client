@@ -7,11 +7,11 @@ import type {
 } from "~/types/relay";
 import {
   type ProviderTemplate,
-  compareProviderTemplates,
   protocolLabel,
   providerTemplateForType,
   providerTemplateOption,
   providerTemplates,
+  selectableProviderTemplates,
 } from "~/utils/provider/templates";
 import {
   modelCatalogProviderModels,
@@ -58,15 +58,14 @@ const allProtocols: UpstreamProtocol[] = [
 
 export function useProviderForm(options: ProviderFormOptions) {
   const { status: catalogStatus } = useModelCatalog();
+  const providerTemplateChoices = computed(() =>
+    selectableProviderTemplates(
+      options.catalogProviders(),
+      options.provider()?.provider_type,
+    ),
+  );
   const providerTemplateOptions = computed(() =>
-    providerTemplates(options.catalogProviders())
-      .filter(
-        (option) =>
-          !option.deprecated ||
-          option.providerType === options.provider()?.provider_type,
-      )
-      .sort(compareProviderTemplates)
-      .map(providerTemplateOption),
+    providerTemplateChoices.value.map(providerTemplateOption),
   );
   const providerTemplate = ref("");
   const name = ref("");
@@ -199,9 +198,7 @@ export function useProviderForm(options: ProviderFormOptions) {
           provider.provider_type,
           options.catalogProviders(),
         )
-      : providerTemplates(options.catalogProviders()).find(
-          (item) => !item.deprecated,
-        );
+      : providerTemplateChoices.value[0];
     providerTemplate.value = template?.value ?? "";
     name.value = provider?.name ?? template?.label ?? "";
     providerType.value =

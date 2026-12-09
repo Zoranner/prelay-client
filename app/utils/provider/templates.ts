@@ -69,6 +69,19 @@ export function compareProviderTemplates(
   });
 }
 
+/** 表单可用模板：弃用条目仅保留当前正在编辑的供应商，顺序与下拉一致。 */
+export function selectableProviderTemplates(
+  catalogProviders: CatalogProvider[],
+  currentProviderType?: string | null,
+) {
+  return providerTemplates(catalogProviders)
+    .filter(
+      (template) =>
+        !template.deprecated || template.providerType === currentProviderType,
+    )
+    .sort(compareProviderTemplates);
+}
+
 /** 下拉选项：名称与评级标签分开传，评级不拼进名称文本。 */
 export function providerTemplateOption(
   template: Pick<ProviderTemplate, "value" | "label" | "rating">,

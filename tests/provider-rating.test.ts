@@ -6,6 +6,7 @@ import {
   compareProviderTemplates,
   providerTemplateOption,
   providerTemplates,
+  selectableProviderTemplates,
 } from "../app/utils/provider/templates";
 
 function catalogProvider(
@@ -90,12 +91,39 @@ test("下拉先按评级从高到低，再按名称首字母排序", () => {
   ]);
 });
 
-test("供应商表单下拉排序后映射为选项", () => {
+test("新建供应商默认取评级排序后的第一个可用条目", () => {
+  const templates = selectableProviderTemplates([
+    catalogProvider({
+      id: "bigmodel_coding_plan",
+      name: "GLM Coding Plan",
+      rating: "AA",
+    }),
+    catalogProvider({
+      id: "deepseek",
+      name: "DeepSeek 开放平台",
+      rating: "AAA",
+    }),
+    catalogProvider({
+      id: "gotoken",
+      name: "GoToken 套餐",
+      rating: "AAA",
+      deprecated: true,
+    }),
+  ]);
+
+  expect(templates.map((template) => template.providerType)).toEqual([
+    "deepseek",
+    "bigmodel_coding_plan",
+  ]);
+});
+
+test("供应商表单下拉使用排序后的模板映射为选项", () => {
   const composable = readFileSync(
     new URL("../app/composables/providerForm.ts", import.meta.url),
     "utf8",
   );
 
-  expect(composable).toContain(".sort(compareProviderTemplates)");
+  expect(composable).toContain("selectableProviderTemplates");
   expect(composable).toContain(".map(providerTemplateOption)");
+  expect(composable).toContain("providerTemplateChoices.value[0]");
 });
