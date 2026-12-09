@@ -1,14 +1,19 @@
 <script setup lang="ts">
 defineOptions({ name: "AgentIcon" });
 
-import { agentDefinition } from "~/utils/agent/client";
+import {
+  agentDefinition,
+  type AgentDefinition,
+} from "~/utils/agent/client";
 
 const props = withDefaults(
   defineProps<{
+    definition?: AgentDefinition;
     muted?: boolean;
     size?: number;
   }>(),
   {
+    definition: () => agentDefinition,
     muted: false,
     size: 28,
   },
@@ -17,8 +22,8 @@ const props = withDefaults(
 
 <template>
   <img
-    :src="agentDefinition.icon"
-    :alt="agentDefinition.label"
+    :src="props.definition.icon"
+    :alt="props.definition.label"
     class="agent-icon"
     :class="{
       'agent-icon--muted': props.muted,

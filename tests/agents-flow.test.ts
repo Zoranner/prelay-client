@@ -46,9 +46,10 @@ test("智能体工作区按安装状态、内容与设置职责分层", () => {
   expect(agentIcon).toContain("var(--pr-monochrome-icon-filter)");
   expect(content).toContain('text="正在检测智能体安装状态..."');
   expect(content).toContain('text="正在读取智能体设置..."');
-  expect(content).toContain("未检测到智能体");
-  expect(content).toContain("安装 {{ agentDefinition.label }} 后刷新。");
-  expect(content).toContain("agentDefinition.label");
+  expect(content).toContain("未安装智能体");
+  expect(content).toContain("当前本机没有已安装的智能体");
+  expect(content).toContain("agentDefinitionFor(props.status)");
+  expect(content).toContain("identity.label");
   expect(content).toContain("agent-identity__icon");
   expect(content).toContain("AgentRulesPreview");
   expect(content).toContain("AgentPluginList");

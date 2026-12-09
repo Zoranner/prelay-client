@@ -1,5 +1,10 @@
-import type { AgentItemKind } from "~/types/relay";
+import type {
+  AgentInstallationForm,
+  AgentItemKind,
+  AgentStatus,
+} from "~/types/relay";
 import codexIcon from "@lobehub/icons-static-svg/icons/codex.svg";
+import openaiIcon from "@lobehub/icons-static-svg/icons/openai.svg";
 
 export type AgentSection = "rules" | AgentItemKind;
 export type AgentSectionOption = {
@@ -8,11 +13,30 @@ export type AgentSectionOption = {
   icon: string;
 };
 
-/** 当前唯一支持的智能体。替换实现时只改这里和宿主集成。 */
-export const agentDefinition = {
+export type AgentDefinition = {
+  label: string;
+  icon: string;
+};
+
+const agentDefinitions: Record<AgentInstallationForm, AgentDefinition> = {
+  cli: { label: "Codex", icon: codexIcon },
+  desktop: { label: "ChatGPT", icon: openaiIcon },
+};
+
+/** 未检测到安装时的默认身份。替换实现时只改这里和宿主集成。 */
+export const agentDefinition: AgentDefinition = {
   label: "Codex",
   icon: codexIcon,
-} as const;
+};
+
+/** CLI 优先；只有桌面端时显示桌面端身份。 */
+export function agentDefinitionFor(status: AgentStatus | null): AgentDefinition {
+  const installations = status?.installations ?? [];
+  const preferred =
+    installations.find((installation) => installation.form === "cli") ??
+    installations[0];
+  return preferred ? agentDefinitions[preferred.form] : agentDefinition;
+}
 
 export const agentSectionOptions: AgentSectionOption[] = [
   { value: "rules", label: "规则", icon: "ph:notebook" },

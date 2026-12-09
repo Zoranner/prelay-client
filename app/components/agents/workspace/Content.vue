@@ -1,10 +1,10 @@
 <script setup lang="ts">
 defineOptions({ name: "AgentWorkspaceContent" });
 
-import { Icon, Loading, RadioGroup } from "@stellar/ui";
+import { EmptyState, Loading, RadioGroup } from "@stellar/ui";
 import type { AgentItem, AgentStatus } from "~/types/relay";
 import {
-  agentDefinition,
+  agentDefinitionFor,
   type AgentSection,
   type AgentSectionOption,
 } from "~/utils/agent/client";
@@ -36,11 +36,8 @@ const emit = defineEmits<{
 const ready = computed(
   () => props.statusLoaded && !props.contentLoading && props.agentInstalled,
 );
-const statusLabel = computed(() => {
-  if (!props.statusLoaded) return "检测中";
-  if (!props.status?.installed) return "未检测到智能体";
-  return props.status.version ?? "";
-});
+const statusLabel = computed(() => props.status?.version ?? "");
+const identity = computed(() => agentDefinitionFor(props.status));
 
 function updateActiveSection(value: string | number | boolean | null) {
   if (typeof value === "string") activeSection.value = value as AgentSection;
@@ -56,13 +53,13 @@ function updateActiveSection(value: string | number | boolean | null) {
         visible
         text="正在读取智能体设置..."
       />
-      <section v-else class="workspace-unavailable">
-        <Icon icon="ph:download-simple" size="24" />
-        <p>未检测到智能体</p>
-        <p class="workspace-unavailable__hint">
-          安装 {{ agentDefinition.label }} 后刷新。
-        </p>
-      </section>
+      <EmptyState
+        v-else
+        size="small"
+        icon="ph:tray"
+        title="未安装智能体"
+        description="当前本机没有已安装的智能体"
+      />
     </template>
     <template #toolbar>
       <RadioGroup
@@ -73,13 +70,13 @@ function updateActiveSection(value: string | number | boolean | null) {
       />
       <div class="agent-identity">
         <div class="agent-identity__text">
-          <span class="agent-identity__name">{{ agentDefinition.label }}</span>
+          <span class="agent-identity__name">{{ identity.label }}</span>
           <span v-if="statusLabel" class="agent-identity__status">
             {{ statusLabel }}
           </span>
         </div>
         <span class="agent-identity__icon">
-          <AgentIcon :size="20" />
+          <AgentIcon :definition="identity" :size="20" />
         </span>
       </div>
     </template>
@@ -112,22 +109,6 @@ function updateActiveSection(value: string | number | boolean | null) {
 </template>
 
 <style scoped>
-.workspace-unavailable {
-  display: grid;
-  justify-items: center;
-  gap: var(--spacing-sm);
-  color: var(--st-text-secondary);
-}
-
-.workspace-unavailable p {
-  margin: 0;
-}
-
-.workspace-unavailable__hint {
-  color: var(--st-text-muted);
-  font-size: var(--text-sm);
-}
-
 .agent-identity {
   display: flex;
   flex: 0 0 auto;
