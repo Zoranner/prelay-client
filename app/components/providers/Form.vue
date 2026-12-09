@@ -152,35 +152,40 @@ const retiredNotice = computed(() => props.retired || retiredProvider.value);
           />
         </FormField>
         <Input v-model="baseUrl" label="Base URL" type="url" disabled />
-        <div class="protocol-urls" aria-label="支持协议">
-          <div
-            v-for="protocol in orderedUpstreamProtocols"
-            :key="protocol"
-            class="protocol-url-row"
-          >
-            <span class="protocol-name">
-              <ProtocolBadge :protocol="protocol" compact />
-              <span class="protocol-label">{{ protocolLabel(protocol) }}</span>
-            </span>
-            <span
-              v-if="isProtocolManaged(protocol)"
-              class="protocol-address"
-              :title="protocolBaseUrls[protocol]"
+        <FormField label="支持协议">
+          <div class="protocol-urls" role="group" aria-label="支持协议">
+            <div
+              v-for="protocol in orderedUpstreamProtocols"
+              :key="protocol"
+              class="protocol-url-row"
             >
-              {{ protocolBaseUrls[protocol] }}
-            </span>
-            <Button
-              v-if="protocol !== 'images_generations'"
-              square
-              type="button"
-              icon="ph:flask"
-              aria-label="测试协议"
-              title="测试协议"
-              :disabled="canEdit === false || canTest === false || pending"
-              @click="requestProtocolTest(protocol)"
-            />
+              <span class="protocol-name">
+                <ProtocolBadge :protocol="protocol" compact />
+                <span class="protocol-label">{{
+                  protocolLabel(protocol)
+                }}</span>
+              </span>
+              <span
+                v-if="isProtocolManaged(protocol)"
+                class="protocol-address"
+                :title="protocolBaseUrls[protocol]"
+              >
+                {{ protocolBaseUrls[protocol] }}
+              </span>
+              <Button
+                v-if="protocol !== 'images_generations'"
+                square
+                size="small"
+                type="button"
+                icon="ph:flask"
+                aria-label="测试协议"
+                title="测试协议"
+                :disabled="canEdit === false || canTest === false || pending"
+                @click="requestProtocolTest(protocol)"
+              />
+            </div>
           </div>
-        </div>
+        </FormField>
       </div>
     </section>
 
@@ -275,13 +280,18 @@ const retiredNotice = computed(() => props.retired || retiredProvider.value);
 }
 .protocol-urls {
   display: grid;
-  gap: var(--spacing-xs);
-}
-.protocol-url-row {
-  padding: 5px var(--spacing-sm);
+  gap: 0;
+  overflow: hidden;
   border: 1px solid var(--st-border-subtle);
   border-radius: var(--radius-md);
   background: color-mix(in srgb, var(--st-text-primary) 3%, transparent);
+}
+.protocol-url-row {
+  min-height: 32px;
+  padding: 0 var(--spacing-sm);
+}
+.protocol-url-row + .protocol-url-row {
+  border-top: 1px solid var(--st-border-divider);
 }
 
 .protocol-name {

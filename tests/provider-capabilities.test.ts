@@ -189,3 +189,14 @@ test("服务端目录供应商映射为表单协议、地址和模型", () => {
 test("不提供自定义供应商模板", () => {
   expect(providerTemplateForType("openai_compatible", [])).toBeUndefined();
 });
+
+test("协议条目使用带标题的圆角列表容器", () => {
+  const form = readFileSync(
+    new URL("../app/components/providers/Form.vue", import.meta.url),
+    "utf8",
+  );
+
+  expect(form).toContain('<FormField label="支持协议">');
+  expect(form).toContain(".protocol-url-row + .protocol-url-row");
+  expect(form).toContain("border-top: 1px solid var(--st-border-divider);");
+});

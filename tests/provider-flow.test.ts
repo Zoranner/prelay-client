@@ -75,7 +75,7 @@ test("供应商表单按目录展示协议且不提交协议集合", () => {
 
 test("图像生成协议不提供会产生实际调用的测试按钮", () => {
   expect(providerSource).toMatch(
-    /v-if="protocol !== 'images_generations'"[\s\S]{0,260}@click="requestProtocolTest\(protocol\)"/,
+    /v-if="protocol !== 'images_generations'"[\s\S]{0,320}@click="requestProtocolTest\(protocol\)"/,
   );
 });
 
@@ -284,9 +284,7 @@ test("供应商模型清单与接入点使用同一类列表工作流", () => {
   expect(providerSource).toContain("toggleModel");
   expect(providerSource).not.toContain("<Tag");
   expect(providerSource).not.toContain('class="model-row"');
-  expect(providerSource).not.toContain(
-    "border-top: 1px solid var(--st-border-divider);",
-  );
+  expect(providerSource).not.toMatch(/\.model-group[^{]*\{[^}]*border-top:/);
 });
 
 test("供应商模型清单保存在供应商记录里", () => {
@@ -396,9 +394,9 @@ test("供应商表单的地址只读展示，保存仍按目录值提交", () =>
 
 test("供应商操作使用带提示的图标按钮", () => {
   expect(providerSource).toMatch(
-    /square\s+type="button"\s+icon="ph:flask"[\s\S]{0,180}@click="requestProtocolTest\(protocol\)"/,
+    /square\s+size="small"\s+type="button"\s+icon="ph:flask"[\s\S]{0,180}@click="requestProtocolTest\(protocol\)"/,
   );
-  expect(providerSource).not.toMatch(/icon="ph:flask"[\s\S]{0,80}size="small"/);
+  expect(providerSource).toContain("min-height: 32px");
   expect(providerSource).not.toContain("requestDiscovery");
   expect(providerSource).not.toContain("ph:download-simple");
   expect(providerSource).toContain('aria-label="测试协议"');
@@ -407,7 +405,7 @@ test("供应商操作使用带提示的图标按钮", () => {
 
 test("供应商协议按目录只读展示，目录声明的地址由目录管理", () => {
   expect(providerSource).toMatch(
-    /<span class="protocol-label">\s*\{\{ protocolLabel\(protocol\) \}\}/,
+    /<span class="protocol-label">\s*\{\{\s*protocolLabel\(protocol\)\s*\}\}/,
   );
   expect(providerSource).toMatch(/<ProtocolBadge[\s\S]{0,40}compact \/>/);
   expect(providerSource).not.toContain("protocol-hint");
