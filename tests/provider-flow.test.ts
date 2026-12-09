@@ -250,7 +250,7 @@ test("供应商编辑抽屉将操作固定在 Drawer footer", () => {
 
 test("供应商页面的页面级命令使用简短文案", () => {
   const page = pageSource();
-  expect(page).toMatch(/@click="newProvider"\s*>\s*新建供应商\s*<\/Button\s*>/);
+  expect(page).toMatch(/@click="newProvider"\s*>\s*新建\s*<\/Button\s*>/);
   expect(page).toContain('pending ? "保存中..." : "保存"');
   expect(providerSource).not.toContain("<template #title>新增模型</template>");
 });

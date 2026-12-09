@@ -265,7 +265,7 @@ onMounted(loadProviders);
           variant="solid"
           icon="ph:plus"
           @click="newProvider"
-          >新建供应商</Button
+          >新建</Button
         >
       </template>
       <ProviderList

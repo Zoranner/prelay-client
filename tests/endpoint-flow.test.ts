@@ -204,7 +204,9 @@ test("新建接入点保持旧网页的名称和模型配置内容", () => {
 
 test("接入点页面的页面级命令使用简短文案", () => {
   expect(endpointPage).toContain('@click="createEndpoint"');
-  expect(endpointPage).toContain("新建接入点");
+  expect(endpointPage).toMatch(
+    /@click="createEndpoint"[\s\S]{0,40}>\s*新建\s*<\/Button>/,
+  );
   expect(endpointPage).toContain('pending ? "保存中..." : "保存"');
 });
 

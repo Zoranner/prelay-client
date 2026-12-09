@@ -180,7 +180,7 @@ onMounted(load);
           :disabled="pending"
           @click="createEndpoint"
         >
-          新建接入点
+          新建
         </Button>
       </template>
       <EndpointList
