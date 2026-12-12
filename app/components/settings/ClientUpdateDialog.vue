@@ -3,10 +3,25 @@ defineOptions({ name: "ClientUpdateDialog" });
 
 import { Button, Modal } from "@stellar/ui";
 
+import {
+  canInstallUpdate,
+  updateDialogCopy,
+  updateBlockedReason,
+} from "~/utils/clientUpdatePrompt";
+import { errorText } from "~/utils/errors";
+
 const visible = defineModel<boolean>("visible", { default: false });
 const clientUpdate = useClientUpdate();
 const version = computed(() => clientUpdate.status.value.version);
-const updateError = computed(() => clientUpdate.status.value.error);
+const updateError = computed(() => {
+  const code = clientUpdate.status.value.errorCode;
+  return code ? errorText({ code, message: "" }) : null;
+});
+const canInstall = computed(() => canInstallUpdate(clientUpdate.status.value));
+const copy = computed(() => updateDialogCopy(version.value, canInstall.value));
+const blockedReason = computed(() =>
+  updateBlockedReason(clientUpdate.status.value),
+);
 const workspaceExit = useWorkspaceExitGuard();
 let exitRegistration: ReturnType<typeof workspaceExit.register> | undefined;
 
@@ -20,6 +35,7 @@ function requestClose() {
 }
 
 async function install() {
+  if (!canInstall.value) return;
   await clientUpdate.install();
 }
 
@@ -51,12 +67,13 @@ onBeforeUnmount(() => exitRegistration?.unregister());
     "
   >
     <p class="client-update-dialog__copy">
-      Prelay
-      {{ version }}
-      已下载。安装会重启客户端，不影响正在进行的调用。
+      {{ copy }}
     </p>
     <p v-if="updateError" class="client-update-dialog__error">
-      上次安装未启动，可以重试。
+      {{ updateError }}
+    </p>
+    <p v-else-if="blockedReason" class="client-update-dialog__hint">
+      {{ blockedReason }}
     </p>
 
     <template #footer>
@@ -67,6 +84,7 @@ onBeforeUnmount(() => exitRegistration?.unregister());
         semantic="primary"
         variant="solid"
         :loading="clientUpdate.installing.value"
+        :disabled="clientUpdate.installing.value || !canInstall"
         @click="install"
       >
         开始安装
@@ -86,6 +104,13 @@ onBeforeUnmount(() => exitRegistration?.unregister());
 .client-update-dialog__error {
   margin: var(--spacing-sm) 0 0;
   color: var(--st-danger);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.client-update-dialog__hint {
+  margin: var(--spacing-sm) 0 0;
+  color: var(--st-text-secondary);
   font-size: 13px;
   line-height: 1.5;
 }

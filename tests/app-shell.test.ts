@@ -134,6 +134,8 @@ test("客户端更新在检查、下载和待安装之间保持明确状态", ()
   expect(update).toContain('"client-update:prompt"');
   expect(update).toContain("workspaceDirty");
   expect(update).toContain("extensionBusy");
+  expect(update).toContain("workspaceKnown");
+  expect(update).toContain("errorCode");
   expect(update).not.toContain('"client_update_prepare"');
   expect(update).not.toContain(
     'if (next.phase === "installing") installRequested.value = true;',
@@ -144,9 +146,10 @@ test("客户端更新在检查、下载和待安装之间保持明确状态", ()
   expect(update).toContain("void defer()");
   expect(dialog).toContain('title="安装更新"');
   expect(dialog).toContain("稍后安装");
-  expect(dialog).toMatch(
-    /Prelay\s+\{\{\s+version\s+\}\}\s+已下载。安装会重启客户端，不影响正在进行的调用。/,
-  );
+  expect(dialog).toContain("canInstall");
+  expect(dialog).toContain("blockedReason");
+  expect(dialog).toContain("errorText(");
+  expect(dialog).toContain("updateDialogCopy(");
   expect(dialog).not.toContain("client-update-dialog__notice");
 });
 

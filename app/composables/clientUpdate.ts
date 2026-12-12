@@ -4,7 +4,10 @@ import { listen } from "@tauri-apps/api/event";
 import { useNotification } from "@stellar/ui";
 
 import { errorText, toRelayError } from "~/utils/errors";
-import { shouldShowUpdatePrompt } from "~/utils/clientUpdatePrompt";
+import {
+  shouldShowUpdatePrompt,
+  updateBlockedCopy,
+} from "~/utils/clientUpdatePrompt";
 
 export type ClientUpdatePhase =
   "idle" | "checking" | "downloading" | "ready" | "installing" | "failed";
@@ -13,11 +16,13 @@ export interface ClientUpdateStatus {
   phase: ClientUpdatePhase;
   version: string | null;
   fileName: string | null;
-  error: string | null;
+  errorCode: string | null;
   snoozedUntil: number | null;
   windowBackground: boolean;
+  workspaceKnown: boolean;
   workspaceDirty: boolean;
   extensionBusy: boolean;
+  startupFailed: boolean;
 }
 
 export type ClientUpdateInstallOutcome =
@@ -26,18 +31,20 @@ export type ClientUpdateInstallOutcome =
   | { outcome: "workspaceDirty" }
   | { outcome: "extensionBusy" }
   | { outcome: "alreadyInstalling" }
-  | { outcome: "failed"; message: string };
+  | { outcome: "failed"; code: string };
 
 function emptyStatus(): ClientUpdateStatus {
   return {
     phase: "idle",
     version: null,
     fileName: null,
-    error: null,
+    errorCode: null,
     snoozedUntil: null,
     windowBackground: false,
+    workspaceKnown: false,
     workspaceDirty: false,
     extensionBusy: false,
+    startupFailed: false,
   };
 }
 
@@ -134,19 +141,19 @@ export function useClientUpdate() {
           return;
         case "workspaceDirty":
           installRequested.value = false;
-          notifications.warning("请先保存或关闭未保存的修改。", {
+          notifications.warning(updateBlockedCopy.workspaceDirty, {
             title: "暂时无法安装",
           });
           return;
         case "extensionBusy":
           installRequested.value = false;
-          notifications.warning("扩展正在安装、更新或卸载，完成后再安装。", {
+          notifications.warning(updateBlockedCopy.extensionBusy, {
             title: "暂时无法安装",
           });
           return;
         case "notReady":
           installRequested.value = false;
-          notifications.warning("更新尚未准备好，请稍后重试。", {
+          notifications.warning(updateBlockedCopy.notReady, {
             title: "暂时无法安装",
           });
           return;
@@ -155,9 +162,15 @@ export function useClientUpdate() {
           return;
         case "failed":
           installRequested.value = false;
-          notifications.error(result.message || "启动安装程序失败。", {
-            title: "启动安装程序失败",
-          });
+          notifications.error(
+            errorText({
+              code: result.code,
+              message: "",
+            }),
+            {
+              title: "启动安装程序失败",
+            },
+          );
           return;
       }
     } catch (caught) {

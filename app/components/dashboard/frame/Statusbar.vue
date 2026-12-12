@@ -21,7 +21,7 @@ const statusTitle = computed(() =>
   isConnected.value ? "服务地址已连接" : "服务地址不可用",
 );
 const updateState = computed(() => clientUpdate.status.value.phase);
-const updateError = computed(() => clientUpdate.status.value.error);
+const updateError = computed(() => clientUpdate.status.value.errorCode);
 const updateIcon = computed(() => {
   switch (updateState.value) {
     case "checking":
@@ -46,14 +46,14 @@ const updateTitle = computed(() => {
       return `正在下载 Prelay ${clientUpdate.status.value.version ?? ""}`;
     case "ready":
       return updateError.value
-        ? "上次安装失败，点击重试"
-        : `安装 Prelay ${clientUpdate.status.value.version ?? ""}`;
+        ? "安装失败"
+        : `Prelay ${clientUpdate.status.value.version ?? ""} 已就绪`;
     case "installing":
       return `正在安装 Prelay ${clientUpdate.status.value.version ?? ""}`;
     case "failed":
-      return "更新检查失败，点击重试";
+      return "更新检查失败";
     default:
-      return "检查更新";
+      return "暂无可用更新";
   }
 });
 const isUpdatePending = computed(
