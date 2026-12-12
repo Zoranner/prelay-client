@@ -83,11 +83,10 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
                     if !same_error(&last_policy_error, &error) {
                         last_policy_error = Some(error_signature(&error));
                         let outcome = crate::extensions::PolicyOutcome {
-                            error: Some(crate::extensions::policy::PolicyFailure {
-                                name: "策略同步".to_string(),
-                                code: error.code().to_string(),
-                                message: error.message.clone(),
-                            }),
+                            error: Some(crate::extensions::policy::PolicyFailure::from_error(
+                                "策略同步",
+                                &error,
+                            )),
                             ..Default::default()
                         };
                         let _ = app.emit(POLICY_EVENT, &outcome);
@@ -100,11 +99,10 @@ pub fn spawn_update_checks<R: Runtime>(app: AppHandle<R>) {
                     last_update_error = Some(error_signature(&error));
                     let _ = app.emit(
                         UPDATE_ERROR_EVENT,
-                        &crate::extensions::policy::PolicyFailure {
-                            name: "规则自动更新".to_string(),
-                            code: error.code().to_string(),
-                            message: error.message.clone(),
-                        },
+                        &crate::extensions::policy::PolicyFailure::from_error(
+                            "规则自动更新",
+                            &error,
+                        ),
                     );
                 }
             } else {

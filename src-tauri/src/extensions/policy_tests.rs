@@ -326,6 +326,14 @@ fn required_install_does_not_take_over_another_package() {
     assert_eq!(planned.auto_install.len(), 1);
     let outcome = execute(home, &planned, &bundles);
     assert_eq!(outcome.failed[0].code, "extension_owned_by_other");
+    let details = outcome.failed[0]
+        .details
+        .as_ref()
+        .expect("ownership conflict must carry template details");
+    assert_eq!(details.get("kind").map(String::as_str), Some("skill"));
+    assert_eq!(details.get("member").map(String::as_str), Some("shared"));
+    assert_eq!(details.get("owner").map(String::as_str), Some("other"));
+    assert_eq!(details.get("package").map(String::as_str), Some("must"));
 }
 
 #[test]

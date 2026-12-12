@@ -3,7 +3,12 @@ import type {
   ExtensionCatalogPackage,
   ExtensionInstallResult,
 } from "~/types/relay";
-import { errorText, toRelayError } from "~/utils/errors";
+import {
+  errorText,
+  errorTitle,
+  toRelayError,
+  type RelayError,
+} from "~/utils/errors";
 
 type InstallJob = {
   label: string;
@@ -63,22 +68,22 @@ export function useExtensionInstallJobs() {
 
   async function confirmOverwrite(
     extension: ExtensionCatalogPackage,
-    detail?: string,
+    error: RelayError,
   ) {
+    const title = errorTitle(error);
     if (isRuleExtension(extension)) {
       return confirmAction({
-        title: "切换本机全局规则",
-        message: `当前全局规则将被规则包“${extension.name}”替换。`,
-        description: `${detail ? `${detail} ` : ""}原规则会备份到 .prelay/backups/rules。`,
+        title: title ?? "切换本机全局规则",
+        message: errorText(error),
+        description: "原规则会备份到 .prelay/backups/rules。",
         confirmText: "切换",
         danger: true,
       });
     }
     return confirmAction({
-      title: isMcpExtension(extension) ? "覆盖 MCP 配置" : "覆盖 Skill",
-      message: isMcpExtension(extension)
-        ? "目标 MCP 服务名已存在。"
-        : "目标 Skill 目录已存在。",
+      title:
+        title ?? (isMcpExtension(extension) ? "覆盖 MCP 配置" : "覆盖 Skill"),
+      message: errorText(error),
       description: isMcpExtension(extension)
         ? "覆盖会替换该 MCP 服务配置，并更新扩展安装状态。"
         : "覆盖会删除该 Skill 目录中的现有文件，然后写入当前扩展包内容。",
@@ -128,24 +133,29 @@ export function useExtensionInstallJobs() {
       try {
         result = await run(request, false);
       } catch (caught) {
-        const error = caught as { code?: string; message?: string };
+        const error = toRelayError(caught);
         if (error.code === "extension_owned_by_other") {
-          policyFeedback.reportFailure({
-            name: request.package.name,
-            code: error.code,
-            message: error.message ?? errorText(toRelayError(caught)),
-          });
+          policyFeedback.reportFailure(
+            {
+              name: request.package.name,
+              code: error.code,
+              message: error.message,
+              details: error.details,
+            },
+            { persistent: false },
+          );
           await refreshCatalog(request.package);
           return false;
         }
-        if (error.code !== "extension_target_exists") throw caught;
         if (
-          !(await confirmOverwrite(
-            request.package,
-            errorText(toRelayError(caught)),
-          ))
-        )
+          error.code !== "extension_target_unmanaged" &&
+          error.code !== "extension_target_exists"
+        ) {
+          throw caught;
+        }
+        if (!(await confirmOverwrite(request.package, error))) {
           return false;
+        }
         result = await run(request, true);
       }
       if (result.warning) {

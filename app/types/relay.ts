@@ -335,6 +335,8 @@ export interface ExtensionPolicyFailure {
   name: string;
   code: string;
   message: string;
+  /** 文案模板参数；`message` 只作诊断。 */
+  details?: Record<string, string>;
 }
 export interface ExtensionPolicySkip {
   name: string;

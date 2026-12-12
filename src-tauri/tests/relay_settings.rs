@@ -112,7 +112,14 @@ fn rejected_computer_domain_does_not_persist_the_relay_url() {
 
         assert_eq!(error.code(), "computer_domain_not_allowed");
         assert!(!error.message.contains("corp.example.com"));
-        assert_eq!(error.computer_domain, local_domain);
+        assert_eq!(
+            error
+                .details
+                .as_ref()
+                .and_then(|details| details.get("domain"))
+                .cloned(),
+            local_domain
+        );
         assert_eq!(
             state
                 .relay_settings

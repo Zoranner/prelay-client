@@ -3,6 +3,7 @@ use std::{collections::BTreeMap, path::Path};
 use prelay_protocol::{ExtensionInstallBundle, ExtensionKind};
 
 use super::{
+    errors::{self, KIND_RULE, MEMBER_GLOBAL_RULE},
     host_state::{
         self, normalize_path, ExtensionHost, HostState, PluginArtifact, PluginRecord, PluginState,
     },
@@ -173,15 +174,16 @@ fn install_rule_bundle(
         match ownership::rule_owner(state, &bundle.name, &target) {
             Owner::Owned => {}
             Owner::Other(package) if !overwrite => {
-                return Err(ClientError::new(
-                    "extension_target_exists",
-                    format!("规则目标已由扩展包 {package} 管理，切换后会替换其内容。"),
-                ));
+                return Err(errors::rule_owned_by_other(package));
             }
             Owner::Other(_) => {}
             Owner::None => {
                 if target.exists() && !overwrite {
-                    return Err(ownership::unmanaged_exists());
+                    let member = target
+                        .file_name()
+                        .and_then(|name| name.to_str())
+                        .unwrap_or(MEMBER_GLOBAL_RULE);
+                    return Err(errors::unmanaged_target(KIND_RULE, member));
                 }
             }
         }

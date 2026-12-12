@@ -13,6 +13,7 @@ use crate::{
 
 use super::{
     atomic_write,
+    errors::{self, KIND_HOOK},
     host_state::{ArtifactHealth, HostState, PluginArtifact},
     model::HookReviewItem,
     ownership::{self, Owner},
@@ -141,10 +142,17 @@ pub(crate) fn preflight_hook_install(
     for handler in incoming {
         match ownership::hook_owner(state, package, &handler.hash) {
             Owner::Owned => {}
-            Owner::Other(name) => return Err(ownership::owned_elsewhere(name)),
+            Owner::Other(name) => {
+                return Err(errors::owned_elsewhere(
+                    package,
+                    name,
+                    KIND_HOOK,
+                    &handler.event,
+                ));
+            }
             Owner::None => {
                 if !overwrite && existing.contains(&handler.hash) {
-                    return Err(ownership::unmanaged_exists());
+                    return Err(errors::unmanaged_target(KIND_HOOK, &handler.event));
                 }
             }
         }

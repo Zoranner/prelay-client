@@ -280,7 +280,7 @@ fn refuses_to_replace_an_unmanaged_skill_without_overwrite() {
     );
 
     let error = install_prepared_bundle(home, &demo, false).unwrap_err();
-    assert_eq!(error.code(), "extension_target_exists");
+    assert_eq!(error.code(), "extension_target_unmanaged");
 
     install_prepared_bundle(home, &demo, true).unwrap();
     assert_eq!(
@@ -351,7 +351,7 @@ fn refuses_to_claim_an_unmanaged_hook_without_overwrite() {
     );
 
     let error = install_prepared_bundle(home, &demo, false).unwrap_err();
-    assert_eq!(error.code(), "extension_target_exists");
+    assert_eq!(error.code(), "extension_target_unmanaged");
     assert!(HostState::load(home, ExtensionHost::Codex)
         .unwrap()
         .plugin("demo")

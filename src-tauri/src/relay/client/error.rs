@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{collections::BTreeMap, fmt};
 
 use prelay_protocol::ProtocolErrorCode;
 use reqwest::StatusCode;
@@ -8,9 +8,12 @@ use serde::{Deserialize, Serialize};
 pub struct ClientError {
     pub code: String,
     pub message: String,
-    /// 服务端按计算机域拒绝注册时，附带本机读取并上报的 DNS 域名。
+    /// 面向文案模板的结构化上下文。
+    ///
+    /// `message` 只承担诊断用途；界面文案由前端按 `code` 与 `details` 渲染。
+    /// 键是稳定标识，值是已经确定的事实（冲突制品名、归属扩展包等）。
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub computer_domain: Option<String>,
+    pub details: Option<BTreeMap<String, String>>,
 }
 
 impl ClientError {
@@ -20,7 +23,7 @@ impl ClientError {
         Self {
             code: code.into(),
             message: message.into(),
-            computer_domain: None,
+            details: None,
         }
     }
 
@@ -28,12 +31,30 @@ impl ClientError {
         &self.code
     }
 
+    /// 附加文案模板参数；空值不写入，避免界面出现空白占位。
+    pub(crate) fn with_details(
+        mut self,
+        details: impl IntoIterator<Item = (&'static str, String)>,
+    ) -> Self {
+        let details = details
+            .into_iter()
+            .filter(|(_, value)| !value.trim().is_empty())
+            .map(|(key, value)| (key.to_owned(), value))
+            .collect::<BTreeMap<_, _>>();
+        if !details.is_empty() {
+            self.details = Some(details);
+        }
+        self
+    }
+
     /// 注册被计算机域策略拒绝时，附带本机上报的域名供界面提示。
     ///
     /// 只在该错误码上附加，避免其他错误把无关的域信息带到界面。
     pub(crate) fn with_computer_domain(mut self, domain: Option<&str>) -> Self {
         if self.code == ProtocolErrorCode::ComputerDomainNotAllowed.as_str() {
-            self.computer_domain = domain.map(str::to_owned);
+            if let Some(domain) = domain {
+                self = self.with_details([("domain", domain.to_owned())]);
+            }
         }
         self
     }
@@ -84,18 +105,25 @@ mod tests {
     fn attaches_the_local_domain_only_to_a_domain_rejection() {
         let rejected = ClientError::new("computer_domain_not_allowed", "rejected")
             .with_computer_domain(Some("rd.kim"));
-        assert_eq!(rejected.computer_domain.as_deref(), Some("rd.kim"));
+        assert_eq!(
+            rejected
+                .details
+                .as_ref()
+                .and_then(|details| details.get("domain"))
+                .map(String::as_str),
+            Some("rd.kim")
+        );
         let payload = serde_json::to_value(&rejected).expect("serialize a rejected domain error");
-        assert_eq!(payload["computer_domain"], "rd.kim");
+        assert_eq!(payload["details"]["domain"], "rd.kim");
 
         let other = ClientError::new("forbidden", "rejected").with_computer_domain(Some("rd.kim"));
-        assert_eq!(other.computer_domain, None);
+        assert!(other.details.is_none());
         let payload = serde_json::to_value(&other).expect("serialize an unrelated error");
-        assert!(payload.get("computer_domain").is_none());
+        assert!(payload.get("details").is_none());
 
         let unjoined =
             ClientError::new("computer_domain_not_allowed", "rejected").with_computer_domain(None);
-        assert_eq!(unjoined.computer_domain, None);
+        assert!(unjoined.details.is_none());
     }
 
     #[test]

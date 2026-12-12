@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import {
   activityErrorText,
   errorText,
+  errorTitle,
   toRelayError,
 } from "../app/utils/errors";
 
@@ -52,7 +53,9 @@ test("客户端本地错误码使用中文文案", () => {
     "local_extensions_error",
     "local_extensions_conflict",
     "extension_owned_by_other",
-    "extension_content_modified",
+    "extension_target_unmanaged",
+    "extension_target_exists",
+    "extension_bundle_missing",
     "local_extensions_readonly",
     "invalid_response",
     "invalid_request",
@@ -62,6 +65,8 @@ test("客户端本地错误码使用中文文案", () => {
     "client_update_not_downloaded",
     "client_update_unsupported_platform",
     "invalid_client_update",
+    "endpoint_mapping_incomplete",
+    "endpoint_model_mismatch",
     "forbidden",
     "rate_limited",
     "server_error",
@@ -75,6 +80,145 @@ test("客户端本地错误码使用中文文案", () => {
     expect(text).not.toBe("local diagnostic");
     expect(text).toMatch(/[\u4e00-\u9fa5]/);
   }
+});
+
+test("归属冲突按结构化参数说明冲突对象和下一步", () => {
+  const text = errorText({
+    code: "extension_owned_by_other",
+    message: "skill design-interface is owned by package interface-design",
+    details: {
+      kind: "skill",
+      member: "design-interface",
+      owner: "interface-design",
+      package: "engineering",
+    },
+  });
+
+  expect(text).toContain("engineering 插件与 interface-design 插件");
+  expect(text).toContain("Skill 名称「design-interface」上冲突");
+  expect(text).toContain("卸载");
+  expect(text).not.toContain("安装");
+  expect(text).not.toContain("联系该插件开发者");
+  expect(text).not.toContain("目标由扩展包");
+  expect(text).not.toContain("skill design-interface");
+});
+
+test("归属冲突缺少参数时降级但不出现空白占位", () => {
+  const text = errorText({
+    code: "extension_owned_by_other",
+    message: "ownership conflict",
+  });
+
+  expect(text).toContain("其他插件");
+  expect(text).toContain("扩展页");
+  expect(text).not.toContain("undefined");
+  expect(text).not.toContain("「」");
+});
+
+test("规则目标冲突说明归属包，备份位置只出现在确认框", () => {
+  const text = errorText({
+    code: "extension_target_exists",
+    message: "",
+    details: { kind: "rule", owner: "writing-standards" },
+  });
+
+  expect(text).toContain("全局规则");
+  expect(text).toContain("writing-standards 插件");
+  expect(text).not.toContain(".prelay/backups/rules");
+  expect(source("composables/extension/installJobs.ts")).toContain(
+    "原规则会备份到 .prelay/backups/rules。",
+  );
+});
+
+test("只读与归属冲突按动作生成文案", () => {
+  expect(
+    errorText({
+      code: "local_extensions_readonly",
+      message: "",
+      details: { action: "update" },
+    }),
+  ).toContain("无法更新");
+  expect(
+    errorText({
+      code: "local_extensions_conflict",
+      message: "",
+      details: { action: "uninstall" },
+    }),
+  ).toContain("本轮未卸载");
+});
+
+test("未受管目标只说明归属，不重复确认框的覆盖后果", () => {
+  const text = errorText({
+    code: "extension_target_unmanaged",
+    message: "",
+    details: { kind: "skill", member: "design-interface" },
+  });
+
+  expect(text).toBe("Skill 名称「design-interface」已存在，且不属于任何插件。");
+});
+
+test("原型链上的属性名不会被当成错误码", () => {
+  for (const code of ["toString", "constructor", "__proto__"]) {
+    expect(errorTitle({ code })).toBeUndefined();
+    expect(() => errorText({ code, message: "" })).not.toThrow();
+    expect(errorText({ code, message: "" })).toBe("操作失败，请稍后重试。");
+    expect(activityErrorText(code)).toBeNull();
+    expect(toRelayError(`${code}: boom`).code).toBe("unknown");
+  }
+});
+
+test("旧原生层对象直接渲染时仍能识别计算机域", () => {
+  const legacy = {
+    code: "computer_domain_not_allowed",
+    message: "rejected",
+    computer_domain: "rd.kim",
+  } as unknown as Parameters<typeof errorText>[0];
+
+  expect(errorText(legacy)).toContain("rd.kim");
+});
+
+test("数组形式的 details 不会渲染成索引键", () => {
+  const text = errorText({
+    code: "extension_owned_by_other",
+    message: "",
+    details: ["engineering"] as unknown as Record<string, string>,
+  });
+
+  expect(text).toContain("其他插件");
+  expect(
+    errorText({
+      code: "extension_owned_by_other",
+      message: "",
+      details: { owner: "  ", package: "engineering" },
+    }),
+  ).toContain("其他插件");
+});
+
+test("本地弃用供应商与服务端类型停用使用不同文案", () => {
+  expect(
+    errorText({ code: "local_provider_type_deprecated", message: "" }),
+  ).toBe("该供应商的目录条目已弃用，只能删除。");
+  expect(errorText({ code: "provider_type_unsupported", message: "" })).toBe(
+    "该供应商类型已在目录中停用，无法新建或编辑。",
+  );
+});
+
+test("码级标题优先于调用方的流程标题", () => {
+  expect(errorTitle({ code: "extension_owned_by_other" })).toBe("扩展目标冲突");
+  expect(errorTitle({ code: "extension_target_unmanaged" })).toBe(
+    "需要确认覆盖",
+  );
+  expect(errorTitle({ code: "code_from_a_newer_server" })).toBeUndefined();
+});
+
+test("本地扩展解析失败不再归因到服务端", () => {
+  const text = errorText({
+    code: "invalid_response",
+    message: "MCP manifest is not valid JSON",
+  });
+
+  expect(text).toBe("收到的内容无法解析，操作已中止。");
+  expect(text).not.toContain("服务端");
 });
 
 test("未识别的错误码使用通用文案，不回显服务端诊断", () => {
@@ -117,7 +261,7 @@ test("计算机域不允许时显示本机上报的 DNS 域名，不回显服务
   const error = {
     code: "computer_domain_not_allowed",
     message: "client computer domain is not permitted",
-    computer_domain: "rd.kim",
+    details: { domain: "rd.kim" },
   };
 
   expect(errorText(error)).toBe(
@@ -135,14 +279,14 @@ test("未检测到计算机域时提示无法连接并联系管理员", () => {
     "未检测到当前计算机所在域，无法连接该服务。请联系管理员确认访问权限。";
 
   expect(errorText(error)).toBe(text);
-  expect(errorText({ ...error, computer_domain: "  " })).toBe(text);
+  expect(errorText({ ...error, details: { domain: "  " } })).toBe(text);
 });
 
 test("计算机域不是字符串时按未检测到域处理", () => {
   const error = {
     code: "computer_domain_not_allowed",
     message: "client computer domain is not permitted",
-    computer_domain: 42,
+    details: { domain: 42 as unknown as string },
   };
 
   expect(toRelayError(error)).toEqual({
@@ -158,14 +302,26 @@ test("非计算机域错误不显示附带的域名", () => {
   const text = errorText({
     code: "forbidden",
     message: "rejected",
-    computer_domain: "rd.kim",
+    details: { domain: "rd.kim" },
   });
 
   expect(text).toBe("当前身份没有执行该操作的权限。");
   expect(text).not.toContain("rd.kim");
 });
 
-test("原生层错误对象保留计算机域上下文", () => {
+test("原生层错误对象保留结构化文案参数", () => {
+  expect(
+    toRelayError({
+      code: "extension_owned_by_other",
+      message: "rejected",
+      details: { owner: " interface-design ", blank: " " },
+    }),
+  ).toEqual({
+    code: "extension_owned_by_other",
+    message: "rejected",
+    details: { owner: "interface-design" },
+  });
+
   expect(
     toRelayError({
       code: "computer_domain_not_allowed",
@@ -175,18 +331,7 @@ test("原生层错误对象保留计算机域上下文", () => {
   ).toEqual({
     code: "computer_domain_not_allowed",
     message: "rejected",
-    computer_domain: "rd.kim",
-  });
-
-  expect(
-    toRelayError({
-      code: "computer_domain_not_allowed",
-      message: "rejected",
-      computer_domain: " ",
-    }),
-  ).toEqual({
-    code: "computer_domain_not_allowed",
-    message: "rejected",
+    details: { domain: "rd.kim" },
   });
 });
 
@@ -260,6 +405,12 @@ test("界面展示错误时统一使用文案层", () => {
   );
   expect(source("composables/extension/installJobs.ts")).toContain(
     "errorText(",
+  );
+  expect(source("composables/extension/policyFeedback.ts")).toContain(
+    "errorText(",
+  );
+  expect(source("composables/extension/policyFeedback.ts")).not.toContain(
+    "联系该插件开发者",
   );
   expect(source("components/activity/Table.vue")).toContain(
     "activityErrorText(",

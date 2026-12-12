@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::relay::client::ClientError;
 
-use super::atomic_write;
+use super::{atomic_write, errors};
 
 mod conflicts;
 mod migrate;
@@ -235,16 +235,10 @@ impl HostState {
 
     pub(crate) fn ensure_writable(&self) -> Result<(), ClientError> {
         if self.readonly || self.errors.iter().any(|error| error.readonly) {
-            return Err(ClientError::new(
-                "local_extensions_readonly",
-                "扩展状态版本高于当前客户端支持范围，已进入只读模式。",
-            ));
+            return Err(errors::readonly("write"));
         }
         if !self.conflicts.is_empty() {
-            return Err(ClientError::new(
-                "local_extensions_conflict",
-                "扩展制品由多个插件重复声明，请先处理冲突。",
-            ));
+            return Err(errors::state_conflict("write"));
         }
         Ok(())
     }
@@ -401,10 +395,7 @@ fn read_plugin_file(path: &Path) -> Result<PluginRecord, ClientError> {
         ));
     }
     if plugin.schema_version > PLUGIN_SCHEMA_VERSION {
-        return Err(ClientError::new(
-            "local_extensions_readonly",
-            "插件状态版本高于当前客户端支持范围。",
-        ));
+        return Err(errors::readonly("read"));
     }
     Ok(plugin)
 }

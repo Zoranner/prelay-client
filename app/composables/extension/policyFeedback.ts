@@ -4,7 +4,15 @@ import type {
   ExtensionPolicyFailure,
   ExtensionPolicyOutcome,
 } from "~/types/relay";
-import { errorText, toRelayError } from "~/utils/errors";
+import { errorText, errorTitle, toRelayError } from "~/utils/errors";
+
+/**
+ * 需要一直显示到冲突解除的码。
+ *
+ * 归属冲突通常由自动对账触发，用户处理前每轮都会再次出现；
+ * 普通失败只弹一次，避免重复噪声。
+ */
+const PERSISTENT_CODES = new Set(["extension_owned_by_other"]);
 
 export function useExtensionPolicyFeedback() {
   const notifications = useNotification();
@@ -14,10 +22,15 @@ export function useExtensionPolicyFeedback() {
   );
 
   function failureText(item: ExtensionPolicyFailure) {
-    if (item.code === "extension_owned_by_other") {
-      return item.message;
-    }
-    return errorText({ code: item.code, message: item.message });
+    return errorText({
+      code: item.code,
+      message: item.message,
+      details: item.details,
+    });
+  }
+
+  function failureTitle(item: ExtensionPolicyFailure) {
+    return errorTitle(item);
   }
 
   function failureKey(item: ExtensionPolicyFailure) {
@@ -39,41 +52,31 @@ export function useExtensionPolicyFeedback() {
   function showPersistent(item: ExtensionPolicyFailure) {
     const key = failureKey(item);
     if (persistent.value[key]) return;
-    const message =
-      item.code === "extension_owned_by_other"
-        ? `${item.message} 如无法处理，请联系该插件开发者。`
-        : failureText(item);
-    const id = notifications.error(message, {
-      title: "扩展目标已被其他扩展包占用",
+    const id = notifications.error(failureText(item), {
+      title: failureTitle(item) ?? "扩展同步失败",
       duration: 0,
     });
     persistent.value = { ...persistent.value, [key]: id };
   }
 
   function report(outcome: ExtensionPolicyOutcome) {
-    const ownershipFailures = outcome.failed.filter(
-      (item) => item.code === "extension_owned_by_other",
+    const persistentFailures = outcome.failed.filter((item) =>
+      PERSISTENT_CODES.has(item.code),
     );
-    clearResolved(new Set(ownershipFailures.map(failureKey)));
+    clearResolved(new Set(persistentFailures.map(failureKey)));
     if (outcome.error) {
-      notifications.error(
-        errorText({
-          code: outcome.error.code,
-          message: outcome.error.message,
-        }),
-        { title: "扩展策略同步失败" },
-      );
+      notifications.error(failureText(outcome.error), {
+        title: failureTitle(outcome.error) ?? "扩展策略同步失败",
+      });
     }
-    if (outcome.failed.length) {
-      for (const item of outcome.failed) {
-        if (item.code === "extension_owned_by_other") {
-          showPersistent(item);
-          continue;
-        }
-        notifications.error(`${item.name}：${failureText(item)}`, {
-          title: "扩展策略同步失败",
-        });
+    for (const item of outcome.failed) {
+      if (PERSISTENT_CODES.has(item.code)) {
+        showPersistent(item);
+        continue;
       }
+      notifications.error(`${item.name}：${failureText(item)}`, {
+        title: failureTitle(item) ?? "扩展策略同步失败",
+      });
     }
     if (outcome.warnings.length) {
       notifications.warning([...new Set(outcome.warnings)].join(" "), {
@@ -98,18 +101,26 @@ export function useExtensionPolicyFeedback() {
   }
 
   function reportError(caught: unknown) {
-    notifications.error(errorText(toRelayError(caught)), {
-      title: "扩展策略同步失败",
+    const error = toRelayError(caught);
+    notifications.error(errorText(error), {
+      title: errorTitle(error) ?? "扩展策略同步失败",
     });
   }
 
-  function reportFailure(item: ExtensionPolicyFailure) {
-    if (item.code === "extension_owned_by_other") {
+  /**
+   * 自动更新失败可以持久显示到冲突解除；手动安装只提示一次，
+   * 否则用户卸载占用方后还要等下一轮对账才能消掉这条通知。
+   */
+  function reportFailure(
+    item: ExtensionPolicyFailure,
+    options: { persistent?: boolean } = {},
+  ) {
+    if (options.persistent !== false && PERSISTENT_CODES.has(item.code)) {
       showPersistent(item);
       return;
     }
     notifications.error(failureText(item), {
-      title: "扩展自动更新失败",
+      title: failureTitle(item) ?? "扩展自动更新失败",
     });
   }
 

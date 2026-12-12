@@ -29,7 +29,7 @@ test("策略同步自动执行安装、更新和卸载", () => {
 
   expect(table).not.toContain("row.policy === 'required'");
   expect(table).not.toContain("必装");
-  expect(jobs).toContain('error.code !== "extension_target_exists"');
+  expect(jobs).toContain('error.code !== "extension_target_unmanaged"');
   expect(jobs).toContain("extension_owned_by_other");
   expect(updates).toContain("extensions_policy_sync");
   expect(stream).toContain("extensions:policy");

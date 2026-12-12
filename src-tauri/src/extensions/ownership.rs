@@ -1,7 +1,5 @@
 use std::path::Path;
 
-use crate::relay::client::ClientError;
-
 use super::host_state::{normalize_path, HostState, PluginArtifact};
 
 /// 目标制品的归属判定结果。
@@ -78,18 +76,4 @@ fn owner_of<'a>(
         }
     }
     Owner::None
-}
-
-pub(crate) fn owned_elsewhere(package: &str) -> ClientError {
-    ClientError::new(
-        "extension_owned_by_other",
-        format!("目标由扩展包 {package} 管理，请先卸载该扩展包。"),
-    )
-}
-
-pub(crate) fn unmanaged_exists() -> ClientError {
-    ClientError::new(
-        "extension_target_exists",
-        "目标位置已有未受管内容，确认后可覆盖安装。",
-    )
 }

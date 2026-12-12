@@ -1,6 +1,7 @@
 pub(crate) mod activity;
 pub(crate) mod catalog;
 pub(crate) mod checks;
+pub(crate) mod errors;
 pub(crate) mod hooks;
 pub(crate) mod host_state;
 pub(crate) mod install;

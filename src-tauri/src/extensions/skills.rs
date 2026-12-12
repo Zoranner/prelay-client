@@ -11,6 +11,7 @@ use crate::relay::client::ClientError;
 
 use super::{
     atomic_write, decode_extension_file,
+    errors::{self, KIND_SKILL},
     host_state::{
         hash_bytes, normalize_path, ArtifactHealth, HostState, PluginArtifact, SkillFileHash,
     },
@@ -258,10 +259,12 @@ fn ensure_available(
     for root in roots {
         match ownership::skill_owner(state, package, target_root, root) {
             Owner::Owned => {}
-            Owner::Other(name) => return Err(ownership::owned_elsewhere(name)),
+            Owner::Other(name) => {
+                return Err(errors::owned_elsewhere(package, name, KIND_SKILL, root));
+            }
             Owner::None => {
                 if !overwrite && target_root.join(root).exists() {
-                    return Err(ownership::unmanaged_exists());
+                    return Err(errors::unmanaged_target(KIND_SKILL, root));
                 }
             }
         }

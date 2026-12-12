@@ -25,7 +25,15 @@ fn refuses_to_replace_an_unmanaged_rule_without_overwrite() {
     );
 
     let error = install_prepared_bundle(home, &rule, false).unwrap_err();
-    assert_eq!(error.code(), "extension_target_exists");
+    assert_eq!(error.code(), "extension_target_unmanaged");
+    assert_eq!(
+        error
+            .details
+            .as_ref()
+            .and_then(|details| details.get("kind"))
+            .map(String::as_str),
+        Some("rule")
+    );
     assert_eq!(fs::read_to_string(&target).unwrap(), "# Personal\n");
 
     install_prepared_bundle(home, &rule, true).unwrap();
@@ -66,6 +74,14 @@ fn takes_over_another_rule_package() {
 
     let error = install_prepared_bundle(home, &second, false).unwrap_err();
     assert_eq!(error.code(), "extension_target_exists");
+    let details = error
+        .details
+        .as_ref()
+        .expect("rule ownership conflict must carry template details");
+    assert_eq!(
+        details.get("owner").map(String::as_str),
+        Some("development-rules")
+    );
     assert_eq!(fs::read_to_string(&target).unwrap(), "# First\n");
 
     install_prepared_bundle(home, &second, true).unwrap();

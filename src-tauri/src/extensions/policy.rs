@@ -5,7 +5,7 @@ use prelay_protocol::{CatalogKind, ExtensionInstallBundle, ExtensionPolicy, Exte
 
 use super::{
     catalog::load_summaries,
-    hooks,
+    errors, hooks,
     host_state::{ArtifactHealth, ExtensionHost, HostState, PluginArtifact, PluginState},
     mcp,
     model::{ExtensionPackage, SyncPhase},
@@ -80,19 +80,13 @@ pub(crate) fn plan(
             continue;
         }
         if state.is_conflicted(&record.name) {
-            plan.failures.push(PolicyFailure {
-                name: record.name.clone(),
-                code: "local_extensions_conflict".to_string(),
-                message: "扩展状态存在归属冲突，未继续卸载。".to_string(),
-            });
+            plan.failures
+                .push(failure(&record.name, &errors::state_conflict("uninstall")));
             continue;
         }
         if state.readonly {
-            plan.failures.push(PolicyFailure {
-                name: record.name.clone(),
-                code: "local_extensions_readonly".to_string(),
-                message: "扩展状态处于只读模式，未继续卸载。".to_string(),
-            });
+            plan.failures
+                .push(failure(&record.name, &errors::readonly("uninstall")));
             continue;
         }
         plan.auto_uninstall.push(record.name.clone());
@@ -120,19 +114,13 @@ fn plan_deprecated(state: &HostState, package: &ExtensionPackage, plan: &mut Pol
         return;
     }
     if state.is_conflicted(&package.name) {
-        plan.failures.push(PolicyFailure {
-            name: package.name.clone(),
-            code: "local_extensions_conflict".to_string(),
-            message: "扩展状态存在归属冲突，未自动卸载。".to_string(),
-        });
+        plan.failures
+            .push(failure(&package.name, &errors::state_conflict("uninstall")));
         return;
     }
     if state.readonly {
-        plan.failures.push(PolicyFailure {
-            name: package.name.clone(),
-            code: "local_extensions_readonly".to_string(),
-            message: "扩展状态处于只读模式，未自动卸载。".to_string(),
-        });
+        plan.failures
+            .push(failure(&package.name, &errors::readonly("uninstall")));
         return;
     }
     plan.auto_uninstall.push(package.name.clone());
@@ -167,11 +155,8 @@ fn plan_normal(
         .is_some_and(|record| record.state == PluginState::Removing)
     {
         if state.readonly {
-            plan.failures.push(PolicyFailure {
-                name: package.name.clone(),
-                code: "local_extensions_readonly".to_string(),
-                message: "扩展状态处于只读模式，未继续卸载。".to_string(),
-            });
+            plan.failures
+                .push(failure(&package.name, &errors::readonly("uninstall")));
             return Ok(());
         }
         plan.auto_uninstall.push(package.name.clone());
@@ -188,11 +173,8 @@ fn plan_install_if_needed(
     plan: &mut PolicyPlan,
 ) -> Result<(), ClientError> {
     if state.is_conflicted(&package.name) {
-        plan.failures.push(PolicyFailure {
-            name: package.name.clone(),
-            code: "local_extensions_conflict".to_string(),
-            message: "扩展状态存在归属冲突，未自动更新。".to_string(),
-        });
+        plan.failures
+            .push(failure(&package.name, &errors::state_conflict("update")));
         return Ok(());
     }
     if !installed {
@@ -211,11 +193,8 @@ fn plan_install_if_needed(
         return Ok(());
     }
     if state.readonly {
-        plan.failures.push(PolicyFailure {
-            name: package.name.clone(),
-            code: "local_extensions_readonly".to_string(),
-            message: "扩展状态处于只读模式，未自动更新。".to_string(),
-        });
+        plan.failures
+            .push(failure(&package.name, &errors::readonly("update")));
         return Ok(());
     }
     let reason = install_reason(state, package);

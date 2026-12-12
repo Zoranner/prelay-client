@@ -5,10 +5,11 @@ use std::{collections::BTreeMap, path::Path};
 use prelay_protocol::ExtensionInstallBundle;
 
 use super::{
-    outcome::{failure, PolicyFailure, PolicyOutcome},
+    outcome::{failure, PolicyOutcome},
     PolicyPlan,
 };
 use crate::extensions::{
+    errors,
     host_state::ExtensionHost,
     install::{install_prepared_bundle, validate_package_bundle},
     model::{ExtensionPackage, SyncPhase},
@@ -86,11 +87,9 @@ pub(super) fn install_package(
 ) {
     progress(&package.name, SyncPhase::Applying);
     let Some(bundle) = bundle else {
-        outcome.failed.push(PolicyFailure {
-            name: package.name.clone(),
-            code: "extension_bundle_missing".to_string(),
-            message: "安装包未下载。".to_string(),
-        });
+        outcome
+            .failed
+            .push(failure(&package.name, &errors::bundle_missing()));
         progress(&package.name, SyncPhase::Failed);
         return;
     };

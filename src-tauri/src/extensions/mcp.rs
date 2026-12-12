@@ -11,6 +11,7 @@ use crate::{
 };
 
 use super::{
+    errors::{self, KIND_MCP},
     host_state::{ArtifactHealth, HostState, PluginArtifact},
     mcp_manifest::{app_directory, expand_manifest},
     ownership::{self, Owner},
@@ -42,10 +43,17 @@ pub(crate) fn preflight_mcp_install(
         .map_err(|error| ClientError::new("local_extensions_error", error))?;
     match ownership::mcp_owner(state, package, &expanded.name) {
         Owner::Owned => {}
-        Owner::Other(name) => return Err(ownership::owned_elsewhere(name)),
+        Owner::Other(name) => {
+            return Err(errors::owned_elsewhere(
+                package,
+                name,
+                KIND_MCP,
+                &expanded.name,
+            ));
+        }
         Owner::None => {
             if exists && !overwrite {
-                return Err(ownership::unmanaged_exists());
+                return Err(errors::unmanaged_target(KIND_MCP, &expanded.name));
             }
         }
     }
