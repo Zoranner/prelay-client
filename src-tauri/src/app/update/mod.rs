@@ -52,7 +52,7 @@ pub async fn client_update_check(
     coordinator
         .check()
         .await
-        .map_err(|message| ClientError::new("client_update_unavailable", message))
+        .map_err(|message| ClientError::new("client_update_coordinator_unavailable", message))
 }
 
 #[tauri::command]
@@ -69,7 +69,7 @@ pub async fn client_update_defer(
     coordinator
         .defer()
         .await
-        .map_err(|message| ClientError::new("client_update_unavailable", message))
+        .map_err(|message| ClientError::new("client_update_coordinator_unavailable", message))
 }
 
 #[tauri::command]

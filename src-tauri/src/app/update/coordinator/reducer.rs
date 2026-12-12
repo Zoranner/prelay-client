@@ -3,7 +3,7 @@ use tokio::sync::oneshot;
 use super::super::model::{InstallOutcome, PendingUpdate, UpdatePhase, UpdateStatus};
 
 pub(super) const SNOOZE_MILLIS: i64 = 6 * 60 * 60 * 1000;
-const STARTUP_INSTALL_FAILED: &str = "上次安装未完成，请重试。";
+const STARTUP_INSTALL_FAILED_CODE: &str = "client_update_startup_install_failed";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum InstallSource {
@@ -43,7 +43,7 @@ pub(crate) struct UpdateState {
     relay_url: Option<String>,
     version: Option<String>,
     file_name: Option<String>,
-    error: Option<String>,
+    error_code: Option<String>,
     generation: u64,
     prompted_version: Option<String>,
     auto_install_epoch: u64,
@@ -58,7 +58,7 @@ impl UpdateState {
             relay_url: None,
             version: None,
             file_name: None,
-            error: None,
+            error_code: None,
             generation: 0,
             prompted_version: None,
             auto_install_epoch: 0,
@@ -72,7 +72,7 @@ impl UpdateState {
         self.version = Some(pending.version.clone());
         self.file_name = Some(pending.file_name.clone());
         self.pending = Some(pending);
-        self.error = None;
+        self.error_code = None;
         self.prompted_version = None;
         self.auto_install_armed = false;
     }
@@ -92,15 +92,17 @@ impl UpdateState {
             phase: self.phase,
             version: self.version.clone(),
             file_name: self.file_name.clone(),
-            error: self.error.clone().or_else(|| {
+            error_code: self.error_code.clone().or_else(|| {
                 facts
                     .startup_failed
-                    .then(|| STARTUP_INSTALL_FAILED.to_string())
+                    .then(|| STARTUP_INSTALL_FAILED_CODE.to_string())
             }),
             snoozed_until: self.snooze_until_millis(),
             window_background: facts.window_background,
+            workspace_known: facts.workspace_known,
             workspace_dirty: facts.workspace_dirty,
             extension_busy: !facts.extension_idle,
+            startup_failed: facts.startup_failed,
         }
     }
 }
@@ -126,7 +128,7 @@ pub(crate) enum UpdateEvent {
     Defer,
     InstallBlocked,
     InstallFailed {
-        message: String,
+        code: String,
         reply: Option<oneshot::Sender<InstallOutcome>>,
     },
     RelayChanged {
@@ -172,7 +174,7 @@ pub(crate) fn reduce(
                 && facts.relay_configured
             {
                 state.phase = UpdatePhase::Checking;
-                state.error = None;
+                state.error_code = None;
                 effects.push(UpdateEffect::StartCheck {
                     generation: state.generation,
                 });
@@ -188,7 +190,7 @@ pub(crate) fn reduce(
                     state.version = Some(version.clone());
                     state.file_name = Some(file_name.clone());
                     state.pending = None;
-                    state.error = None;
+                    state.error_code = None;
                     effects.push(UpdateEffect::StartDownload {
                         generation,
                         version,
@@ -200,13 +202,13 @@ pub(crate) fn reduce(
                     state.version = None;
                     state.file_name = None;
                     state.pending = None;
-                    state.error = None;
+                    state.error_code = None;
                     state.prompted_version = None;
                     state.auto_install_armed = false;
                 }
-                Err(message) => {
+                Err(code) => {
                     state.phase = UpdatePhase::Failed;
-                    state.error = Some(message);
+                    state.error_code = Some(code);
                     state.pending = None;
                     state.auto_install_armed = false;
                 }
@@ -228,9 +230,9 @@ pub(crate) fn reduce(
                     effects.push(UpdateEffect::SavePending(pending));
                     effects.extend(evaluate(state, facts));
                 }
-                Err(message) => {
+                Err(code) => {
                     state.phase = UpdatePhase::Failed;
-                    state.error = Some(message);
+                    state.error_code = Some(code);
                     state.pending = None;
                     state.auto_install_armed = false;
                 }
@@ -250,7 +252,7 @@ pub(crate) fn reduce(
             } else if !facts.extension_idle {
                 let _ = reply.send(InstallOutcome::ExtensionBusy);
             } else if let Some(pending) = state.pending.clone() {
-                state.error = None;
+                state.error_code = None;
                 state.phase = UpdatePhase::Installing;
                 state.auto_install_armed = false;
                 effects.push(UpdateEffect::TryInstall {
@@ -279,14 +281,14 @@ pub(crate) fn reduce(
             }
             state.auto_install_armed = false;
         }
-        UpdateEvent::InstallFailed { message, reply } => {
+        UpdateEvent::InstallFailed { code, reply } => {
             if state.phase == UpdatePhase::Installing {
                 state.phase = UpdatePhase::Ready;
-                state.error = Some(message.clone());
+                state.error_code = Some(code.clone());
             }
             state.auto_install_armed = false;
             if let Some(reply) = reply {
-                let _ = reply.send(InstallOutcome::Failed { message });
+                let _ = reply.send(InstallOutcome::Failed { code });
             }
         }
         UpdateEvent::RelayChanged { relay_url } => {
@@ -317,7 +319,7 @@ pub(crate) fn reduce(
             };
             state.version = None;
             state.file_name = None;
-            state.error = None;
+            state.error_code = None;
             state.prompted_version = None;
             state.auto_install_armed = false;
             effects.push(UpdateEffect::ClearPending);
@@ -358,6 +360,14 @@ fn evaluate(state: &mut UpdateState, facts: &UpdateFacts) -> Vec<UpdateEffect> {
     if facts.window_background {
         return Vec::new();
     }
+    // 启动安装失败后本次运行不再自动尝试，弹窗只会给出无法兑现的安装入口。
+    if facts.startup_failed {
+        return Vec::new();
+    }
+    // 弹窗出现即表示现在就能安装；扩展忙碌或工作区有未保存修改时只保留状态栏入口。
+    if !facts.workspace_known || facts.workspace_dirty || !facts.extension_idle {
+        return Vec::new();
+    }
     let snoozed = pending
         .snoozed_until
         .is_some_and(|until| facts.now_millis < until);
@@ -391,7 +401,7 @@ fn settle(state: &mut UpdateState, facts: &UpdateFacts, epoch: u64) -> Vec<Updat
 }
 
 fn auto_install_allowed(state: &UpdateState, facts: &UpdateFacts) -> bool {
-    state.error.is_none()
+    state.error_code.is_none()
         && facts.window_background
         && facts.workspace_known
         && !facts.workspace_dirty

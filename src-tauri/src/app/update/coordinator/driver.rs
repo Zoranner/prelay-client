@@ -319,7 +319,7 @@ impl CoordinatorContext<'_> {
                 let _ = self
                     .events
                     .send(UpdateEvent::InstallFailed {
-                        message: error.message,
+                        code: error.code().to_string(),
                         reply,
                     })
                     .await;
@@ -345,7 +345,7 @@ fn spawn_check(app: AppHandle, events: mpsc::Sender<UpdateEvent>, generation: u6
         let result = remote::check_for_client_update(&state)
             .await
             .map(|update| update.map(|update| (update.version, update.file_name)))
-            .map_err(|error| error.message);
+            .map_err(|error| error.code().to_string());
         let _ = events
             .send(UpdateEvent::CheckFinished { generation, result })
             .await;
@@ -364,7 +364,7 @@ fn spawn_download(
         let update = DownloadedClientUpdate { version, file_name };
         let result = remote::download_client_update(&app, &state, &update)
             .await
-            .map_err(|error| error.message);
+            .map_err(|error| error.code().to_string());
         let _ = events
             .send(UpdateEvent::DownloadFinished { generation, result })
             .await;

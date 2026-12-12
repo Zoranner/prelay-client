@@ -51,6 +51,33 @@ fn visible_ready_prompts_once() {
 }
 
 #[test]
+fn visible_ready_waits_until_the_update_can_be_installed() {
+    for facts in [
+        UpdateFacts {
+            workspace_known: false,
+            ..UpdateFacts::default()
+        },
+        UpdateFacts {
+            workspace_dirty: true,
+            ..UpdateFacts::default()
+        },
+        UpdateFacts {
+            extension_idle: false,
+            ..UpdateFacts::default()
+        },
+    ] {
+        let mut state = ready_state();
+        assert!(reduce(&mut state, UpdateEvent::Evaluate, &facts).is_empty());
+
+        let effects = reduce(&mut state, UpdateEvent::Evaluate, &UpdateFacts::default());
+        assert!(matches!(
+            effects.as_slice(),
+            [UpdateEffect::Prompt { version }] if version == "0.2.0"
+        ));
+    }
+}
+
+#[test]
 fn hidden_ready_clean_installs_after_the_settle_delay() {
     let mut state = ready_state();
     let facts = hidden_facts();
@@ -220,13 +247,16 @@ fn blocked_or_failed_install_returns_to_ready() {
     reduce(
         &mut state,
         UpdateEvent::InstallFailed {
-            message: "boom".to_string(),
+            code: "client_update_install_failed".to_string(),
             reply: None,
         },
         &facts,
     );
     assert_eq!(state.status(&facts).phase, UpdatePhase::Ready);
-    assert_eq!(state.status(&facts).error.as_deref(), Some("boom"));
+    assert_eq!(
+        state.status(&facts).error_code.as_deref(),
+        Some("client_update_install_failed")
+    );
 }
 
 #[test]
@@ -249,13 +279,13 @@ fn relay_change_during_install_keeps_the_new_generation() {
     reduce(
         &mut state,
         UpdateEvent::InstallFailed {
-            message: "boom".to_string(),
+            code: "client_update_install_failed".to_string(),
             reply: None,
         },
         &facts,
     );
     assert_eq!(state.status(&facts).phase, UpdatePhase::Checking);
-    assert_eq!(state.status(&facts).error, None);
+    assert_eq!(state.status(&facts).error_code, None);
 }
 
 #[test]

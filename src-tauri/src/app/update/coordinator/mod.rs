@@ -107,13 +107,13 @@ impl UpdateCoordinator {
             .is_err()
         {
             return InstallOutcome::Failed {
-                message: "客户端更新协调器不可用。".to_string(),
+                code: "client_update_coordinator_unavailable".to_string(),
             };
         }
         match response.await {
             Ok(outcome) => outcome,
             Err(_) => InstallOutcome::Failed {
-                message: "客户端更新协调器已停止。".to_string(),
+                code: "client_update_coordinator_unavailable".to_string(),
             },
         }
     }

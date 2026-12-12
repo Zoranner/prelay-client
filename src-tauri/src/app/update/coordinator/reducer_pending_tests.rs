@@ -124,8 +124,14 @@ fn startup_failure_is_visible_and_does_not_auto_install() {
     };
 
     assert_eq!(
-        state.status(&facts).error.as_deref(),
-        Some("上次安装未完成，请重试。")
+        state.status(&facts).error_code.as_deref(),
+        Some("client_update_startup_install_failed")
     );
     assert!(reduce(&mut state, UpdateEvent::Evaluate, &facts).is_empty());
+
+    let visible = UpdateFacts {
+        startup_failed: true,
+        ..UpdateFacts::default()
+    };
+    assert!(reduce(&mut state, UpdateEvent::Evaluate, &visible).is_empty());
 }

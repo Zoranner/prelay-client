@@ -33,11 +33,13 @@ pub struct UpdateStatus {
     pub phase: UpdatePhase,
     pub version: Option<String>,
     pub file_name: Option<String>,
-    pub error: Option<String>,
+    pub error_code: Option<String>,
     pub snoozed_until: Option<i64>,
     pub window_background: bool,
+    pub workspace_known: bool,
     pub workspace_dirty: bool,
     pub extension_busy: bool,
+    pub startup_failed: bool,
 }
 
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
@@ -48,7 +50,7 @@ pub enum InstallOutcome {
     WorkspaceDirty,
     ExtensionBusy,
     AlreadyInstalling,
-    Failed { message: String },
+    Failed { code: String },
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq, Serialize)]
