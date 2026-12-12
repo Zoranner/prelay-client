@@ -3,6 +3,7 @@ defineOptions({ name: "EndpointForm" });
 
 import { Alert, Button, EmptyState, Input, useNotification } from "@stellar/ui";
 import type { EndpointModel, Provider, RelayEndpoint } from "~/types/relay";
+import { errorText, errorTitle } from "~/utils/errors";
 import {
   availableEndpointModelsForProvider,
   checkEndpointMapping,
@@ -179,7 +180,14 @@ function addMapping(form: ModelForm, fixedModelName?: string) {
     fixedModelName,
   });
   if (failure) {
-    notifications.error(failure.message, { title: failure.title });
+    notifications.error(
+      errorText({
+        code: failure.code,
+        message: "",
+        details: failure.details,
+      }),
+      { title: errorTitle(failure) },
+    );
     return false;
   }
   models.value.push({

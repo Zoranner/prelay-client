@@ -328,7 +328,7 @@ test("接入点映射校验按对外模型 ID 判定重复", () => {
       providerModels,
       endpointModels,
     }),
-  ).toEqual({ message: "该供应商已经绑定此模型。", title: "模型已存在" });
+  ).toEqual({ code: "endpoint_model_duplicate", details: { model: "k3" } });
   expect(
     checkEndpointMapping({
       providerId: "provider-b",

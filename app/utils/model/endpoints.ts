@@ -146,8 +146,12 @@ export type EndpointMappingCheck = {
 };
 
 export type EndpointMappingFailure = {
-  message: string;
-  title: string;
+  code:
+    | "endpoint_mapping_incomplete"
+    | "endpoint_model_not_in_provider_models"
+    | "endpoint_model_mismatch"
+    | "endpoint_model_duplicate";
+  details?: Record<string, string>;
 };
 
 export type EndpointMappingIssue =
@@ -210,17 +214,23 @@ export function checkEndpointMapping(
   check: EndpointMappingCheck,
 ): EndpointMappingFailure | null {
   if (!check.providerId || !check.upstreamModel) {
-    return { message: "请选择供应商和上游模型。", title: "模型配置不完整" };
+    return { code: "endpoint_mapping_incomplete" };
   }
   if (
     !check.providerModels.some(
       (model) => model.model_name === check.upstreamModel,
     )
   ) {
-    return { message: "请选择该供应商已配置的模型。", title: "上游模型无效" };
+    return {
+      code: "endpoint_model_not_in_provider_models",
+      details: { model: check.upstreamModel },
+    };
   }
   if (check.fixedModelName && check.upstreamModel !== check.fixedModelName) {
-    return { message: "只能添加相同名称的上游模型。", title: "模型不匹配" };
+    return {
+      code: "endpoint_model_mismatch",
+      details: { model: check.upstreamModel },
+    };
   }
   if (
     check.endpointModels.some(
@@ -229,7 +239,10 @@ export function checkEndpointMapping(
         modelGroupName(mapping) === check.upstreamModel,
     )
   ) {
-    return { message: "该供应商已经绑定此模型。", title: "模型已存在" };
+    return {
+      code: "endpoint_model_duplicate",
+      details: { model: check.upstreamModel },
+    };
   }
   return null;
 }
