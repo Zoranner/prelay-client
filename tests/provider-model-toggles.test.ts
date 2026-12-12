@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 
 import { endpointModelsForProvider } from "../app/utils/model/endpoints";
 import { setModelCatalog } from "../app/stores/modelCatalog";
+import { errorText } from "../app/utils/errors";
 
 const providerSource = [
   "../app/components/providers/Form.vue",
@@ -72,7 +73,10 @@ test("已下架模型必须移除后才能保存", () => {
   expect(providerFormSource).toContain(
     "该供应商已弃用，现有配置可在短期内继续使用",
   );
-  expect(providerSource).toContain("该供应商的目录条目已弃用，只能删除。");
+  expect(providerSource).toContain('"local_provider_type_deprecated"');
+  expect(
+    errorText({ code: "local_provider_type_deprecated", message: "" }),
+  ).toBe("该供应商的目录条目已弃用，只能删除。");
   expect(pageSource).toContain("editingRetired");
 });
 

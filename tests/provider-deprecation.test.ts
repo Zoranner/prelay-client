@@ -1,6 +1,8 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
+import { errorText } from "../app/utils/errors";
+
 const read = (path: string) =>
   readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -32,6 +34,9 @@ test("新建供应商不再提供弃用类型", () => {
 test("弃用供应商只显示弃用提示", () => {
   expect(formSource).toContain("该供应商已弃用，现有配置可在短期内继续使用");
   expect(formSource).not.toContain("已弃用或下架");
-  expect(formLogic).toContain("该供应商的目录条目已弃用，只能删除。");
+  expect(formLogic).toContain('"local_provider_type_deprecated"');
+  expect(
+    errorText({ code: "local_provider_type_deprecated", message: "" }),
+  ).toBe("该供应商的目录条目已弃用，只能删除。");
   expect(pageSource).toContain("editingProvider.value?.deprecated");
 });

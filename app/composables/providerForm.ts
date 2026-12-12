@@ -1,4 +1,5 @@
 import { useNotification } from "@stellar/ui";
+import { errorText } from "~/utils/errors";
 import type {
   CatalogProvider,
   Provider,
@@ -304,9 +305,10 @@ export function useProviderForm(options: ProviderFormOptions) {
       return null;
     }
     if (retiredProvider.value) {
-      notifications.error("该供应商的目录条目已弃用，只能删除。", {
-        title: "无法保存供应商配置",
-      });
+      notifications.error(
+        errorText({ code: "local_provider_type_deprecated", message: "" }),
+        { title: "无法保存供应商配置" },
+      );
       return null;
     }
     if (retiredModels.value.length) {
