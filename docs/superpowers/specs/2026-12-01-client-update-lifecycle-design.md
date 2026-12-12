@@ -103,20 +103,22 @@ PendingUpdate（服务地址 / 版本 / 文件名 / snoozedUntil）
 发给前端的快照：
 
 ```text
-phase, version, fileName, error, snoozedUntil,
-windowBackground, workspaceDirty, extensionBusy
+phase, version, fileName, errorCode, snoozedUntil,
+windowBackground, workspaceKnown, workspaceDirty, extensionBusy, startupFailed
 ```
 
 - `windowBackground` 由 Rust 查询窗口事实。
-- `workspaceDirty` 来自前端上报；未收到首帧时视为未知，自动安装等待。
+- `workspaceKnown`/`workspaceDirty` 来自前端上报；未收到首帧时视为未知，自动安装和提示都等待。
 - `extensionBusy` 来自 `ExtensionActivity::is_idle()`，只用于展示，安装时仍以租约为准。
+- `errorCode` 只携带稳定错误码，用户文案由前端 `errorCatalog` 按码渲染；原生层的中文诊断不进入状态。
+- `startupFailed` 表示启动时消费已下载更新失败；本次运行不再自动安装或自动提示，只在状态栏保留失败状态。
 - `snoozedUntil` 来自 pending；前端在未处于 snooze 且窗口可见时，才根据后端提示或状态快照打开弹窗，状态快照用于首帧和重挂载补提示。
 
 ### InstallOutcome
 
 ```text
 started | notReady | workspaceDirty | extensionBusy |
-alreadyInstalling | failed(message)
+alreadyInstalling | failed(code)
 ```
 
 “稍后安装”不是 outcome，它走单独的 `defer` 命令。
@@ -209,11 +211,15 @@ extensionIdle = ExtensionActivity::is_idle()
 
 | 阶段 | 窗口 | dirty | 扩展 | 行为 |
 | --- | --- | --- | --- | --- |
-| `ready` | 可见 | 任意 | 任意 | snooze 到期才提示，不自动装 |
+| `ready` | 可见 | 未知或脏 | 任意 | 等待，不提示 |
+| `ready` | 可见 | 干净 | 忙 | 等待扩展空闲，不提示 |
+| `ready` | 可见 | 干净 | 空闲 | snooze 到期才提示，不自动装 |
 | `ready` | 隐藏/最小化 | 未知或脏 | 任意 | 等待，不装 |
 | `ready` | 隐藏/最小化 | 干净 | 忙 | 等待扩展空闲 |
 | `ready` | 隐藏/最小化 | 干净 | 空闲 | 自动安装，`relaunchHidden=true` |
 | 非 `ready` | 任意 | 任意 | 任意 | 不安装 |
+
+提示与手动安装使用同一组前置条件：工作区已确认且无未保存修改、扩展空闲。弹窗出现即表示现在可以安装；条件不满足时只保留状态栏入口，恢复后自动再提示。手动打开弹窗时，条件不满足期间主按钮禁用并说明原因。
 
 窗口隐藏后先等 3 秒再尝试安装，避开刚刚点过的托盘菜单或扩展操作。等待期间窗口重新显示就取消本次自动安装。
 自动安装启动失败时保留 pending，显示主窗口，并在状态栏和弹窗提示失败，避免用户在托盘状态只看到进程仍在。
@@ -359,7 +365,7 @@ changed() -> Future
 | `workspaceDirty` | 提示先保存或关闭未保存修改 |
 | `extensionBusy` | 提示扩展操作完成后重试 |
 | `notReady` / `alreadyInstalling` | 刷新状态 |
-| `failed` | 显示错误，保持弹窗 |
+| `failed` | 按 `code` 映射前端文案，保持弹窗 |
 
 `app.vue` 不再调用 `checkAndDownload`。启动检查、定时检查和自动安装判断都在 Rust。
 
