@@ -23,16 +23,6 @@ const cacheHitRate = computed(() => {
 
 const metrics = computed(() => [
   {
-    title: "请求数",
-    value: props.overview?.total_requests ?? 0,
-    icon: "ph:chart-bar",
-  },
-  {
-    title: "平均响应",
-    value: formatLatency(props.overview?.average_latency_ms),
-    icon: "ph:timer",
-  },
-  {
     title: "总 Token",
     value: formatTokens(
       (props.overview?.total_input_tokens ?? 0) +
@@ -49,6 +39,16 @@ const metrics = computed(() => [
     title: "输出 Token",
     value: formatTokens(props.overview?.output_tokens ?? 0),
     icon: "ph:upload-simple",
+  },
+  {
+    title: "请求数",
+    value: props.overview?.total_requests ?? 0,
+    icon: "ph:chart-bar",
+  },
+  {
+    title: "平均响应",
+    value: formatLatency(props.overview?.average_latency_ms),
+    icon: "ph:timer",
   },
   {
     title: "缓存命中率",
