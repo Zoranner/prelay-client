@@ -1,10 +1,7 @@
 <script setup lang="ts">
 defineOptions({ name: "AgentIcon" });
 
-import {
-  agentDefinition,
-  type AgentDefinition,
-} from "~/utils/agent/client";
+import { agentDefinition, type AgentDefinition } from "~/utils/agent/client";
 
 const props = withDefaults(
   defineProps<{

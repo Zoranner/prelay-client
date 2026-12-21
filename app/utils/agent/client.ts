@@ -30,7 +30,9 @@ export const agentDefinition: AgentDefinition = {
 };
 
 /** CLI 优先；只有桌面端时显示桌面端身份。 */
-export function agentDefinitionFor(status: AgentStatus | null): AgentDefinition {
+export function agentDefinitionFor(
+  status: AgentStatus | null,
+): AgentDefinition {
   const installations = status?.installations ?? [];
   const preferred =
     installations.find((installation) => installation.form === "cli") ??

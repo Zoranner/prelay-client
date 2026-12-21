@@ -30,7 +30,10 @@ export function useExtensionInstallPreview() {
         { package: extension },
         { notify: false, trackPending: false },
       );
-      if (current === request && installPreviewMatchesExtension(value, extension)) {
+      if (
+        current === request &&
+        installPreviewMatchesExtension(value, extension)
+      ) {
         preview.value = value;
       }
     } catch (caught) {

@@ -50,9 +50,7 @@ const kindIcon = computed(() => {
 });
 const canInstall = computed(
   () =>
-    props.agentInstalled &&
-    Boolean(props.extension) &&
-    Boolean(preview.value),
+    props.agentInstalled && Boolean(props.extension) && Boolean(preview.value),
 );
 
 function submitInstall() {
@@ -124,7 +122,10 @@ watch(
           {{ previewError }}
         </p>
         <template v-else>
-          <section v-if="contents.length" class="extension-install-drawer__section">
+          <section
+            v-if="contents.length"
+            class="extension-install-drawer__section"
+          >
             <h3 class="extension-install-drawer__section-title">包含内容</h3>
             <div class="extension-install-drawer__artifact-list">
               <div
