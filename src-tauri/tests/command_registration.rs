@@ -47,11 +47,11 @@ fn registers_the_complete_authenticated_catalog_command() {
 }
 
 #[test]
-fn registers_the_mcp_preview_command() {
+fn registers_the_install_preview_command() {
     let application = source_file("src/app/mod.rs");
     let command = source_file("src/commands/extensions.rs");
 
-    assert!(application.contains("crate::commands::extensions::extensions_mcp_preview"));
-    assert!(command.contains("pub async fn extensions_mcp_preview("));
-    assert!(command.contains("read_mcp_install_manifest"));
+    assert!(application.contains("crate::commands::extensions::extensions_install_preview"));
+    assert!(command.contains("pub async fn extensions_install_preview("));
+    assert!(command.contains("read_install_preview"));
 }
