@@ -4,6 +4,7 @@ defineOptions({ name: "ProviderSharingDrawer" });
 import {
   Button,
   Drawer,
+  Input,
   Select,
   useConfirm,
   useNotification,
@@ -21,7 +22,12 @@ import type {
 import type { EditableShare, ShareMode } from "./types";
 import RuleEditor from "./RuleEditor.vue";
 import UserTransfer from "./UserTransfer.vue";
-import { quotaFromRule, ruleFromQuota } from "./rule";
+import {
+  outputTokensPerSecondFromInput,
+  outputTokensPerSecondInput,
+  quotaFromRule,
+  ruleFromQuota,
+} from "./rule";
 import type { QuotaRule } from "./rule";
 
 const visible = defineModel<boolean>("visible", { default: false });
@@ -44,6 +50,7 @@ const users = ref<EditableShare[]>([]);
 const visibility = ref<ProviderVisibility>("private");
 const quotaMode = ref<ShareMode>("unlimited");
 const quotaRule = ref<QuotaRule>(ruleFromQuota(null));
+const outputTokensPerSecond = ref("");
 const savedSnapshot = ref("");
 
 const visibilityOptions: { label: string; value: ProviderVisibility }[] = [
@@ -100,12 +107,16 @@ watch(
       visibility.value = "private";
       quotaMode.value = "unlimited";
       quotaRule.value = ruleFromQuota(null);
+      outputTokensPerSecond.value = "";
       return;
     }
     visibility.value = sharing.visibility;
     users.value = sharing.users.map(toEditableUser);
     quotaMode.value = sharing.quota ? "limited" : "unlimited";
     quotaRule.value = ruleFromQuota(sharing.quota);
+    outputTokensPerSecond.value = outputTokensPerSecondInput(
+      sharing.output_tokens_per_second,
+    );
     savedSnapshot.value = snapshot();
   },
   { immediate: true },
@@ -121,6 +132,7 @@ function snapshot() {
     users: users.value.map((user) => user.identity_id),
     quotaMode: quotaMode.value,
     quota: quotaRule.value,
+    outputTokensPerSecond: outputTokensPerSecond.value,
   });
 }
 
@@ -187,9 +199,21 @@ function updateQuotaMode(value: string | number | boolean) {
   quotaMode.value = value === "limited" ? "limited" : "unlimited";
 }
 
+function setOutputTokensPerSecond(value: string | number) {
+  outputTokensPerSecond.value = String(value);
+}
+
 function saveSharing() {
   if (!props.sharing) {
     notifications.error("共享配置尚未加载。");
+    return;
+  }
+  const outputRate =
+    visibility.value === "private"
+      ? null
+      : outputTokensPerSecondFromInput(outputTokensPerSecond.value);
+  if (outputRate === undefined) {
+    notifications.error("输出速度必须是大于等于 0 的整数。");
     return;
   }
   const input: ProviderSharingInput = {
@@ -199,6 +223,7 @@ function saveSharing() {
         ? users.value.map((user) => ({ identity_id: user.identity_id }))
         : [],
     quota: null,
+    output_tokens_per_second: outputRate,
   };
   if (visibility.value !== "private" && quotaMode.value === "limited") {
     const quota = quotaFromRule(quotaRule.value);
@@ -271,6 +296,18 @@ async function close() {
         :disabled="pending"
         @update:model-value="applyRule"
       />
+      <div v-if="visibility !== 'private'" class="sharing-field">
+        <span class="sharing-field__label">输出速度（tokens/秒）</span>
+        <Input
+          :model-value="outputTokensPerSecond"
+          type="number"
+          :min="0"
+          :step="1"
+          placeholder="不限速"
+          :disabled="pending"
+          @update:model-value="setOutputTokensPerSecond"
+        />
+      </div>
     </div>
     <template #footer>
       <Button :disabled="pending" @click="close">取消</Button>

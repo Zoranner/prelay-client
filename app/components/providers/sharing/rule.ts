@@ -36,6 +36,20 @@ export function quotaFromRule(rule: QuotaRule): ShareQuotaRule | null {
   return { amount, accumulate: rule.accumulate };
 }
 
+export function outputTokensPerSecondInput(rate: number | null): string {
+  return rate && rate > 0 ? String(rate) : "";
+}
+
+export function outputTokensPerSecondFromInput(
+  value: string,
+): number | null | undefined {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  const rate = Number(trimmed);
+  if (!Number.isInteger(rate) || rate < 0) return undefined;
+  return rate === 0 ? null : rate;
+}
+
 function formatAmount(amount: number): string {
   const billions = amount / quotaUnitScale;
   return Number.isInteger(billions)

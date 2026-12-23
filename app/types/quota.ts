@@ -23,12 +23,14 @@ export interface ProviderSharing {
   visibility: ProviderVisibility;
   users: ProviderShareUser[];
   quota: ShareQuotaRule | null;
+  output_tokens_per_second: number | null;
 }
 
 export interface ProviderSharingInput {
   visibility: ProviderVisibility;
   users: ProviderShareUserInput[];
   quota: ShareQuotaRule | null;
+  output_tokens_per_second: number | null;
 }
 
 export type QuotaWindowKind = "custom" | "rolling" | "day" | "week" | "month";

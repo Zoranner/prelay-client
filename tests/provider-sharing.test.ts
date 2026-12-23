@@ -2,6 +2,8 @@ import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 
 import {
+  outputTokensPerSecondFromInput,
+  outputTokensPerSecondInput,
   quotaFromRule,
   ruleFromQuota,
 } from "../app/components/providers/sharing/rule";
@@ -64,8 +66,29 @@ test("共享抽屉用三态范围和用户措辞，标题与按钮不重复上�
 test("共享配置提交完整范围和用户列表", () => {
   expect(quotaTypes).toContain("visibility: ProviderVisibility");
   expect(quotaTypes).toContain("users: ProviderShareUser[]");
+  expect(quotaTypes).toContain("output_tokens_per_second: number | null");
   expect(quotaTypes).not.toContain("can_manage");
   expect(drawer).toContain("visibility: visibility.value");
+});
+
+test("共享输出速度支持留空和零值表示不限速", () => {
+  expect(outputTokensPerSecondInput(null)).toBe("");
+  expect(outputTokensPerSecondInput(240)).toBe("240");
+  expect(outputTokensPerSecondFromInput("")).toBeNull();
+  expect(outputTokensPerSecondFromInput("0")).toBeNull();
+  expect(outputTokensPerSecondFromInput("240")).toBe(240);
+  expect(outputTokensPerSecondFromInput("-1")).toBeUndefined();
+  expect(outputTokensPerSecondFromInput("1.5")).toBeUndefined();
+});
+
+test("共享抽屉独立于共享额度编辑输出速度", () => {
+  expect(drawer).toContain("输出速度");
+  expect(drawer).toContain('placeholder="不限速"');
+  expect(drawer).toContain("outputTokensPerSecond");
+  expect(drawer).toContain("output_tokens_per_second");
+  expect(drawer.indexOf('placeholder="不限速"')).toBeGreaterThan(
+    drawer.indexOf("</RuleEditor>"),
+  );
 });
 
 test("共享保存成功后关闭抽屉，再刷新并通知", () => {
