@@ -109,8 +109,8 @@ watch(showSettings, (visible) => {
   }
   settingsExitRegistration = workspaceExit.register({
     close: discardSettingsDraft,
-    state: () =>
-      pending.value ? "blocked" : settingsDirty.value ? "discard" : "allow",
+    hasDraft: () => settingsDirty.value,
+    isBusy: () => pending.value,
   });
 });
 

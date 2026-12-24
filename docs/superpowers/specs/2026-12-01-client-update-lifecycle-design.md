@@ -299,11 +299,12 @@ extensionIdle = ExtensionActivity::is_idle()
 
 `useWorkspaceExitGuard` 是唯一事实来源：
 
-- 现有 `entries` 继续负责关闭确认；`state() !== "allow"` 都算未保存，包括 `blocked`。
-- 新增 `registerDirtySource(dirty)`，给只需要报告 dirty、不需要接管关闭行为的界面使用。
-- 新增 `hasPendingChanges()`，汇总 `isConfirmOpen`、`entries` 和 dirty sources。
+- 编辑面通过 `register({ close, hasDraft, isBusy })` 登记两个独立事实：`hasDraft` 是有未保存草稿，`isBusy` 是有正在进行、此刻不能离开的操作（加载、安装中）。退出时由两者推导：`isBusy` 为 `blocked`，`hasDraft` 为 `discard`，否则 `allow`。
+- `hasUnsavedChanges()` 只汇总编辑面的 `hasDraft` 与 dirty sources；只阻止离开的 `isBusy`（如安装中）和确认框不算未保存修改，避免安装动作把自身状态折算成 dirty。
+- `registerDirtySource(dirty)`，给只需要报告未保存修改（草稿或写入进行中）、不需要接管关闭行为的界面使用。
+- `requestExit()` 全局离开时汇总 entries 与 dirty sources：有草稿的编辑面需要确认，`isBusy` 直接阻止离开。
 - `setup.vue` 注册服务地址草稿；共享抽屉在可见期间注册自己的 `dirty`。
-- 新增 `useClientUpdateWorkspace`，把 `hasPendingChanges()` 的变化通过 `client_update_workspace_state` 上报 Rust；挂载时先上报首帧。
+- 新增 `useClientUpdateWorkspace`，把 `hasUnsavedChanges()` 的变化通过 `client_update_workspace_state` 上报 Rust；挂载时先上报首帧。
 
 Rust 未收到首帧时把 dirty 视为未知，自动安装等待。前端报告失败不自动放行，下一次状态变化或挂载重报。
 
@@ -409,7 +410,7 @@ app/
   app.vue                              # 挂载弹窗，不再发起检查
   composables/
     clientUpdate.ts                    # 状态投影、命令、弹窗开关
-    clientUpdateWorkspace.ts           # 上报 hasPendingChanges
+    clientUpdateWorkspace.ts           # 上报 hasUnsavedChanges
     workspaceExitGuard.ts              # entries + dirty sources
   components/
     settings/ClientUpdateDialog.vue    # 两个按钮和结果提示
@@ -441,7 +442,7 @@ app/
 ## 验证
 
 - Rust 单测：状态机转换（含 `installing` 投影和 blocked/failed 回退）、决策表每一行、generation 丢弃旧结果、snooze 到期、pending 校验与清理、marker 版本/过期、租约互斥和活动唤醒、`Removing` 计划为卸载。
-- 前端测试：`hasPendingChanges` 覆盖 setup 和共享抽屉；状态事件映射；稍后/开始/忙/脏的结果；`app-shell` 不再依赖 `client_update_prepare`。
+- 前端测试：`hasUnsavedChanges` 覆盖编辑面草稿、dirty source 与进行中操作；状态事件映射；稍后/开始/忙/脏的结果；`app-shell` 不再依赖 `client_update_prepare`。
 - 真机升级：可见弹窗→稍后→关闭到托盘自动装→重启隐藏；可见直接装→重启显示；静默启动→自动装→仍隐藏；脏表单→推迟；扩展安装中→推迟；强制结束进程→下次启动恢复。
 - 命令：`cargo fmt`、严格 Clippy、`cargo test --all-targets --all-features`，以及 `bun test`、`bun run lint`、`bun run typecheck`、`bun run format:check`。真实 NSIS 行为只能真机验证，单元测试不替代。
 

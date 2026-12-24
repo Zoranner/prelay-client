@@ -243,8 +243,8 @@ watch(showForm, (visible) => {
   }
   exitRegistration = workspaceExit.register({
     close: closeFormImmediately,
-    state: () =>
-      pending.value ? "blocked" : formDirty.value ? "discard" : "allow",
+    hasDraft: () => formDirty.value,
+    isBusy: () => pending.value,
   });
 });
 

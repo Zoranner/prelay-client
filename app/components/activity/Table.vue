@@ -114,7 +114,7 @@ watch(errorDialogOpen, (isOpen) => {
     close: () => {
       selectedError.value = null;
     },
-    state: () => "allow",
+    hasDraft: () => false,
   });
 });
 

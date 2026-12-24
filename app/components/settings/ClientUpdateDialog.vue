@@ -47,7 +47,8 @@ watch(visible, (isVisible) => {
   }
   exitRegistration = workspaceExit.register({
     close: closeImmediately,
-    state: () => (clientUpdate.installing.value ? "blocked" : "allow"),
+    hasDraft: () => false,
+    isBusy: () => clientUpdate.installing.value,
   });
 });
 

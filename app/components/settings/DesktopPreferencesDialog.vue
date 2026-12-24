@@ -41,12 +41,8 @@ watch(visible, async (isVisible) => {
 
   exitRegistration = workspaceExit.register({
     close: closeImmediately,
-    state: () =>
-      loading.value || saving.value
-        ? "blocked"
-        : isDirty.value
-          ? "discard"
-          : "allow",
+    hasDraft: () => !loading.value && isDirty.value,
+    isBusy: () => loading.value || saving.value,
   });
   loading.value = true;
   try {

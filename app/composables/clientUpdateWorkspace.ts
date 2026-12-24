@@ -5,11 +5,11 @@ import { useWorkspaceExitGuard } from "~/composables/workspaceExitGuard";
 /**
  * 把工作区未保存状态同步给客户端更新协调器。
  *
- * 协调器只消费一个 boolean；具体哪些编辑面有草稿由 workspaceExitGuard 汇总。
+ * 协调器只消费一个 boolean；具体哪些编辑面有草稿或写入进行中由 workspaceExitGuard 汇总。
  */
 export function useClientUpdateWorkspace() {
   const workspaceExit = useWorkspaceExitGuard();
-  const dirty = computed(() => workspaceExit.hasPendingChanges());
+  const dirty = computed(() => workspaceExit.hasUnsavedChanges());
   let lastReported: boolean | undefined;
 
   watch(
