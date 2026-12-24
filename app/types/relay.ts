@@ -41,6 +41,7 @@ export interface CatalogTruncationPolicyResponse {
 
 export interface CatalogLanguageModelResponse {
   id: string;
+  vendor_id?: string | null;
   display_name: string;
   description: string | null;
   reasoning_efforts: string[] | null;
@@ -71,6 +72,7 @@ export interface CatalogLanguageModelResponse {
 
 export interface CatalogImageGenerationModelResponse {
   id: string;
+  vendor_id?: string | null;
   display_name: string;
   description: string | null;
   input_modalities: string[] | null;

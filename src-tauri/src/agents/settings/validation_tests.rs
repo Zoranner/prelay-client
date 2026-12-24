@@ -235,6 +235,7 @@ fn prelay_connection(models: Vec<CatalogLanguageModelResponse>) -> CodexConnecti
 fn catalog_model(id: &str, reasoning_efforts: Vec<&str>) -> CatalogLanguageModelResponse {
     CatalogLanguageModelResponse {
         id: id.to_string(),
+        vendor_id: None,
         display_name: id.to_string(),
         description: None,
         reasoning_efforts: Some(reasoning_efforts.into_iter().map(str::to_string).collect()),

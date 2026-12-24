@@ -212,6 +212,7 @@ fn failed_catalog_write_does_not_write_config() {
 fn catalog_model(id: &str, display_name: &str) -> CatalogLanguageModelResponse {
     CatalogLanguageModelResponse {
         id: id.to_string(),
+        vendor_id: None,
         display_name: display_name.to_string(),
         description: Some("Catalog description".to_string()),
         reasoning_efforts: Some(vec!["low".to_string(), "high".to_string()]),

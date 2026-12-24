@@ -23,7 +23,7 @@ const reasoningEffortLabels: Record<string, string> = {
   max: "最高",
 };
 
-function reasoningEffortLabel(value: string) {
+export function reasoningEffortLabel(value: string) {
   return reasoningEffortLabels[value] ?? value;
 }
 
