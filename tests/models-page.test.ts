@@ -167,6 +167,13 @@ test("模型按厂商匹配名称前图标", () => {
     modelBrandIcon({ id: "gpt-6-luna", displayName: "GPT-6 Luna" }),
   ).toContain("openai.svg");
   expect(
+    modelBrandIcon({
+      vendorId: "anthropic",
+      id: "claude-opus-5-6",
+      displayName: "Claude Opus 5.6",
+    }),
+  ).toContain("anthropic.svg");
+  expect(
     modelBrandIcon({ id: "deepseek-flash", displayName: "DeepSeek Flash" }),
   ).toContain("deepseek.svg");
   expect(

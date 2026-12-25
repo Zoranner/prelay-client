@@ -1,3 +1,4 @@
+import anthropicIcon from "@lobehub/icons-static-svg/icons/anthropic.svg";
 import deepseekIcon from "@lobehub/icons-static-svg/icons/deepseek.svg";
 import kimiIcon from "@lobehub/icons-static-svg/icons/kimi.svg";
 import minimaxIcon from "@lobehub/icons-static-svg/icons/minimax.svg";
@@ -6,6 +7,7 @@ import qwenIcon from "@lobehub/icons-static-svg/icons/qwen.svg";
 import zhipuIcon from "@lobehub/icons-static-svg/icons/zhipu.svg";
 
 const vendorIcons: Record<string, string> = {
+  anthropic: anthropicIcon,
   openai: openaiIcon,
   deepseek: deepseekIcon,
   qwen: qwenIcon,
