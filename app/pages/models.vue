@@ -93,7 +93,7 @@ const emptyState = computed(() => {
   };
 });
 const languageColumns: ModelColumn[] = [
-  { key: "model", title: "模型", width: 220 },
+  { key: "model", title: "模型", width: 184 },
   {
     key: "context",
     title: "上下文",
@@ -105,7 +105,7 @@ const languageColumns: ModelColumn[] = [
   { key: "description", title: "描述", minWidth: 220, ellipsis: true },
 ];
 const imageColumns: ModelColumn[] = [
-  { key: "model", title: "模型", width: 220 },
+  { key: "model", title: "模型", width: 184 },
   { key: "input-modalities", title: "输入模态", width: 96 },
   { key: "output-modalities", title: "输出模态", width: 116, ellipsis: true },
   { key: "description", title: "描述", minWidth: 240, ellipsis: true },

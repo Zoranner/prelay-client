@@ -204,7 +204,8 @@ test("模型页保留两个分类、右侧搜索、刷新和模态图标", () =>
   expect(page).toContain("margin-left: auto");
   expect(page).toContain("languageColumns");
   expect(page).toContain("imageColumns");
-  expect(page).toContain("width: 220");
+  expect(page.match(/title: "模型", width: 184/g)).toHaveLength(2);
+  expect(page).not.toContain("width: 220");
   expect(page).not.toContain("最大上下文");
   expect(page).toContain('title: "推理档位"');
   expect(page).toContain('title: "输入模态"');
