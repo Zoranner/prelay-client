@@ -37,7 +37,8 @@ test("智能体页面只编排路由级状态，展示和设置由领域组件�
   expect(clientContent).toContain("activeSection === 'plugin'");
   expect(clientContent).toContain("AgentHookList");
   expect(clientContent).not.toContain("showItemStatus");
-  expect(clientContent).toContain("agent-identity");
+  expect(clientContent).toContain("AgentIdentity");
+  expect(clientContent).toContain("Popover");
   expect(clientContent).not.toContain('aria-label="配置"');
   expect(extensionsPage).toContain("@update:model-value");
   expect(extensionsPage).toContain("<ExtensionCatalogTable");

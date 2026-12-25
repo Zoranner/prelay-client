@@ -20,10 +20,17 @@ export type AgentDefinition = {
   icon: string;
 };
 
+export type AgentIdentity = AgentDefinition & {
+  form: AgentInstallationForm;
+  version: string | null;
+};
+
 const agentDefinitions: Record<AgentInstallationForm, AgentDefinition> = {
-  cli: { label: "Codex", icon: codexIcon },
+  cli: { label: "Codex CLI", icon: codexIcon },
   desktop: { label: "ChatGPT", icon: openaiIcon },
 };
+
+const agentIdentityOrder: AgentInstallationForm[] = ["cli", "desktop"];
 
 /** 未检测到安装时的默认身份。替换实现时只改这里和宿主集成。 */
 export const agentDefinition: AgentDefinition = {
@@ -31,15 +38,23 @@ export const agentDefinition: AgentDefinition = {
   icon: codexIcon,
 };
 
-/** CLI 优先；只有桌面端时显示桌面端身份。 */
-export function agentDefinitionFor(
+/** 展示检测到的安装形态；固定为 Codex CLI 在左、ChatGPT 在右。 */
+export function agentIdentitiesFor(
   status: AgentStatus | null,
-): AgentDefinition {
+): AgentIdentity[] {
   const installations = status?.installations ?? [];
-  const preferred =
-    installations.find((installation) => installation.form === "cli") ??
-    installations[0];
-  return preferred ? agentDefinitions[preferred.form] : agentDefinition;
+  return agentIdentityOrder.flatMap((form) => {
+    const installation = installations.find((item) => item.form === form);
+    return installation
+      ? [
+          {
+            form,
+            ...agentDefinitions[form],
+            version: installation.version,
+          },
+        ]
+      : [];
+  });
 }
 
 export const agentSectionOptions: AgentSectionOption[] = [

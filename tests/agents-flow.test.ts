@@ -15,6 +15,7 @@ test("智能体工作区按安装状态、内容与设置职责分层", () => {
   const sync = source("composables/agent/sync.ts");
   const selection = source("composables/agent/pageSelection.ts");
   const agentIcon = source("components/agents/AgentIcon.vue");
+  const agentIdentity = source("components/agents/AgentIdentity.vue");
   const content = source("components/agents/workspace/Content.vue");
   const settings = source("composables/agent/settings.ts");
   const rulesPreview = source("components/agents/workspace/RulesPreview.vue");
@@ -50,9 +51,14 @@ test("智能体工作区按安装状态、内容与设置职责分层", () => {
   expect(content).toContain('text="正在读取智能体设置..."');
   expect(content).toContain("未安装智能体");
   expect(content).toContain("当前本机没有已安装的智能体");
-  expect(content).toContain("agentDefinitionFor(props.status)");
-  expect(content).toContain("identity.label");
-  expect(content).toContain("agent-identity__icon");
+  expect(content).toContain("agentIdentitiesFor(props.status)");
+  expect(content).toContain('v-for="identity in identities"');
+  expect(content).toContain('<Popover trigger="hover"');
+  expect(content).toContain("agent-installations__icons");
+  expect(content).not.toContain("ph:caret-down");
+  expect(agentIdentity).toContain("identity.label");
+  expect(agentIdentity).toContain("identity.version");
+  expect(agentIdentity).toContain("agent-identity__icon");
   expect(content).toContain("AgentRulesPreview");
   expect(content).toContain("AgentPluginList");
   expect(content).toContain("AgentMcpList");

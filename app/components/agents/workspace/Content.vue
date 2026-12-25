@@ -1,14 +1,15 @@
 <script setup lang="ts">
 defineOptions({ name: "AgentWorkspaceContent" });
 
-import { EmptyState, Loading, RadioGroup } from "@stellar/ui";
+import { Button, EmptyState, Loading, Popover, RadioGroup } from "@stellar/ui";
 import type { AgentItem, AgentStatus } from "~/types/relay";
 import {
-  agentDefinitionFor,
+  agentIdentitiesFor,
   type AgentSection,
   type AgentSectionOption,
 } from "~/utils/agent/client";
 import AgentIcon from "~/components/agents/AgentIcon.vue";
+import AgentIdentity from "~/components/agents/AgentIdentity.vue";
 import AgentHookList from "~/components/agents/workspace/items/HookList.vue";
 import AgentMcpList from "~/components/agents/workspace/items/McpList.vue";
 import AgentPluginList from "~/components/agents/workspace/items/PluginList.vue";
@@ -36,8 +37,20 @@ const emit = defineEmits<{
 const ready = computed(
   () => props.statusLoaded && !props.contentLoading && props.agentInstalled,
 );
-const statusLabel = computed(() => props.status?.version ?? "");
-const identity = computed(() => agentDefinitionFor(props.status));
+const identities = computed(() => agentIdentitiesFor(props.status));
+const singleIdentity = computed(() =>
+  identities.value.length === 1 ? (identities.value[0] ?? null) : null,
+);
+const installationLabel = computed(
+  () =>
+    `已安装：${identities.value
+      .map((identity) =>
+        identity.version
+          ? `${identity.label} ${identity.version}`
+          : identity.label,
+      )
+      .join("、")}`,
+);
 
 function updateActiveSection(value: string | number | boolean | null) {
   if (typeof value === "string") activeSection.value = value as AgentSection;
@@ -68,17 +81,35 @@ function updateActiveSection(value: string | number | boolean | null) {
         variant="button"
         @update:model-value="updateActiveSection"
       />
-      <div class="agent-identity">
-        <div class="agent-identity__text">
-          <span class="agent-identity__name">{{ identity.label }}</span>
-          <span v-if="statusLabel" class="agent-identity__status">
-            {{ statusLabel }}
-          </span>
-        </div>
-        <span class="agent-identity__icon">
-          <AgentIcon :definition="identity" :size="20" />
-        </span>
+      <div v-if="identities.length > 1" class="agent-installations">
+        <Popover trigger="hover" position="bottom" align="right">
+          <Button
+            class="agent-installations__trigger"
+            variant="text"
+            :aria-label="installationLabel"
+          >
+            <span class="agent-installations__icons" aria-hidden="true">
+              <span
+                v-for="identity in identities"
+                :key="identity.form"
+                class="agent-installations__icon"
+              >
+                <AgentIcon :definition="identity" :size="16" />
+              </span>
+            </span>
+          </Button>
+          <template #content>
+            <div class="agent-installations__list">
+              <AgentIdentity
+                v-for="identity in identities"
+                :key="identity.form"
+                :identity="identity"
+              />
+            </div>
+          </template>
+        </Popover>
       </div>
+      <AgentIdentity v-else-if="singleIdentity" :identity="singleIdentity" />
     </template>
     <AgentRulesPreview v-if="activeSection === 'rules'" :content="rules" />
     <AgentPluginList
@@ -109,40 +140,45 @@ function updateActiveSection(value: string | number | boolean | null) {
 </template>
 
 <style scoped>
-.agent-identity {
+.agent-installations {
   display: flex;
   flex: 0 0 auto;
   align-items: center;
-  gap: var(--spacing-sm);
 }
 
-.agent-identity__text {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
+.agent-installations__trigger {
+  padding-inline: var(--spacing-xs);
 }
 
-.agent-identity__icon {
+.agent-installations__trigger:hover,
+.agent-installations__trigger:active {
+  background: transparent;
+}
+
+.agent-installations__trigger:hover .agent-installations__icons,
+.agent-installations__trigger:active .agent-installations__icons {
+  opacity: 0.78;
+}
+
+.agent-installations__icons {
+  display: inline-flex;
+  align-items: center;
+  transition: opacity 120ms ease;
+}
+
+.agent-installations__icon {
   display: grid;
-  width: 32px;
-  height: 32px;
-  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
   place-items: center;
-  border: 1px solid var(--st-border-divider);
-  border-radius: var(--radius-md);
-  background: var(--st-bg-elevated);
 }
 
-.agent-identity__name {
-  color: var(--st-text-primary);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 1.3;
+.agent-installations__icon + .agent-installations__icon {
+  margin-left: -8px;
 }
 
-.agent-identity__status {
-  color: var(--st-text-muted);
-  font-size: var(--text-xs);
-  line-height: 1.2;
+.agent-installations__list {
+  display: flex;
+  gap: var(--spacing-md);
 }
 </style>

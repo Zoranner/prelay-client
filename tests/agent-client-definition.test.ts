@@ -4,7 +4,7 @@ import type { AgentItem } from "../app/types/relay";
 import {
   agentSectionCounts,
   agentDefinition,
-  agentDefinitionFor,
+  agentIdentitiesFor,
   agentSectionOptions,
   agentSectionOptionsWithCounts,
 } from "../app/utils/agent/client";
@@ -16,31 +16,45 @@ test("智能体只保留一个 Codex 身份", () => {
   });
 });
 
-test("身份按已安装形态显示，CLI 优先于桌面端", () => {
+test("安装形态分别显示，Codex CLI 在左、ChatGPT 在右", () => {
   expect(
-    agentDefinitionFor({
-      installed: true,
-      version: "1.2.3",
-      installations: [{ form: "desktop", version: "1.2.3" }],
-    }),
-  ).toEqual({
-    label: "ChatGPT",
-    icon: expect.stringContaining("openai.svg"),
-  });
-  expect(
-    agentDefinitionFor({
+    agentIdentitiesFor({
       installed: true,
       version: "1.0.0",
       installations: [
-        { form: "desktop", version: "1.2.3" },
+        { form: "desktop", version: "26.1.0" },
         { form: "cli", version: "1.0.0" },
       ],
     }),
-  ).toEqual({
-    label: "Codex",
-    icon: expect.stringContaining("codex.svg"),
-  });
-  expect(agentDefinitionFor(null).label).toBe("Codex");
+  ).toEqual([
+    {
+      form: "cli",
+      label: "Codex CLI",
+      icon: expect.stringContaining("codex.svg"),
+      version: "1.0.0",
+    },
+    {
+      form: "desktop",
+      label: "ChatGPT",
+      icon: expect.stringContaining("openai.svg"),
+      version: "26.1.0",
+    },
+  ]);
+  expect(
+    agentIdentitiesFor({
+      installed: true,
+      version: "26.1.0",
+      installations: [{ form: "desktop", version: "26.1.0" }],
+    }),
+  ).toEqual([
+    {
+      form: "desktop",
+      label: "ChatGPT",
+      icon: expect.stringContaining("openai.svg"),
+      version: "26.1.0",
+    },
+  ]);
+  expect(agentIdentitiesFor(null)).toEqual([]);
 });
 
 test("智能体内部按规则、插件、MCP、Skill、Hook 分类顺序与图标展示", () => {
