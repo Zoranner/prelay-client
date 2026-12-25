@@ -21,7 +21,7 @@ export const languageColumns: ModelColumn[] = [
 export const imageColumns: ModelColumn[] = [
   { key: "model", title: "模型", width: 184 },
   { key: "input-modalities", title: "输入模态", width: 96 },
-  { key: "output-modalities", title: "输出模态", width: 116, ellipsis: true },
+  { key: "output-modalities", title: "输出模态", width: 96 },
   { key: "description", title: "描述", minWidth: 240, ellipsis: true },
 ];
 
@@ -55,10 +55,6 @@ export function modalityIcon(value: string) {
 
 export function modalitiesTitle(values: string[]) {
   return values.length ? values.map(modalityLabel).join("、") : undefined;
-}
-
-export function modalityText(values: string[]) {
-  return values.length ? values.map(modalityLabel).join("、") : "—";
 }
 
 export function contextWindowTitle(value: number | null) {

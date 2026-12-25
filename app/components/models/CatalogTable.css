@@ -57,13 +57,6 @@
   font-size: 12px;
 }
 
-.models-modalities {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--spacing-xs);
-  color: var(--st-text-secondary);
-}
-
 .models-description {
   display: block;
   max-width: 100%;

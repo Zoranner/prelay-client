@@ -10,7 +10,7 @@ import {
   modelEmptyState,
   modalityIcon,
   modalityLabel,
-  modalityText,
+  modalitiesTitle,
 } from "../app/utils/model/display";
 import { reasoningEffortLabel } from "../app/utils/model/reasoning";
 
@@ -189,6 +189,7 @@ test("模型按厂商匹配名称前图标", () => {
 test("模型页保留两个分类、右侧搜索、刷新和模态图标", () => {
   const page = source("pages/models.vue");
   const table = source("components/models/CatalogTable.vue");
+  const icons = source("components/models/ModalityIcons.vue");
   const display = source("utils/model/display.ts");
 
   expect(page).toContain("useModelCatalog");
@@ -228,12 +229,12 @@ test("模型页保留两个分类、右侧搜索、刷新和模态图标", () =>
   expect(display).toContain("modalityIcon");
   expect(table).toContain("modelBrandIcon");
   expect(table).toContain("models-name__brand");
-  expect(table).toContain('class="models-modalities"');
+  expect(icons).toContain('class="models-modalities"');
   expect(display).toContain("ph:text-aa");
   expect(page).toContain("ph:image");
   expect(display).toContain("ph:speaker-high");
   expect(display).toContain("ph:video");
-  expect(table).toContain(":aria-label");
+  expect(icons).toContain(":aria-label");
   expect(table).toContain("kind === 'language'");
   expect(page).not.toContain("全部");
   expect(table).not.toContain("cell-kind");
@@ -265,8 +266,25 @@ test("模态标签和图标覆盖已知类型并回退未知类型", () => {
   expect(modalityLabel("unknown")).toBe("unknown");
   expect(modalityIcon("image")).toBe("ph:image");
   expect(modalityIcon("unknown")).toBe("ph:question");
-  expect(modalityText(["text", "audio"])).toBe("文本、音频");
-  expect(modalityText([])).toBe("—");
+  expect(modalitiesTitle(["text", "audio"])).toBe("文本、音频");
+  expect(modalitiesTitle([])).toBeUndefined();
+});
+
+test("输入和输出模态统一使用图标展示", () => {
+  const table = source("components/models/CatalogTable.vue");
+  const icons = source("components/models/ModalityIcons.vue");
+
+  expect(table).toContain(
+    '<ModelModalityIcons :values="row.inputModalities" />',
+  );
+  expect(table).toContain(
+    '<ModelModalityIcons :values="row.outputModalities" />',
+  );
+  expect(table).not.toContain("modalityText");
+  expect(icons).toContain('v-for="modality in values"');
+  expect(icons).toContain(':icon="modalityIcon(modality)"');
+  expect(icons).toContain(':aria-label="modalityLabel(modality)"');
+  expect(icons).toContain(':title="modalitiesTitle(values)"');
 });
 
 test("最右侧描述列在单元格内截断并显示省略号", () => {

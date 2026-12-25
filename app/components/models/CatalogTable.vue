@@ -1,13 +1,10 @@
 <script setup lang="ts">
 defineOptions({ name: "ModelCatalogTable" });
 
-import { EmptyState, Icon, Table, TagGroup } from "@stellar/ui";
+import { EmptyState, Table, TagGroup } from "@stellar/ui";
+import ModelModalityIcons from "~/components/models/ModalityIcons.vue";
 import {
   contextWindowTitle,
-  modalitiesTitle,
-  modalityIcon,
-  modalityLabel,
-  modalityText,
   modelColumns,
   reasoningTags,
   type ModelEmptyState,
@@ -77,25 +74,10 @@ const columns = computed(() => modelColumns(props.kind));
       <span v-else class="models-muted">—</span>
     </template>
     <template #cell-input-modalities="{ row }">
-      <div
-        class="models-modalities"
-        :title="modalitiesTitle(row.inputModalities)"
-      >
-        <Icon
-          v-for="modality in row.inputModalities"
-          :key="modality"
-          :icon="modalityIcon(modality)"
-          :aria-label="modalityLabel(modality)"
-          role="img"
-          size="18"
-        />
-        <span v-if="!row.inputModalities.length" class="models-muted">—</span>
-      </div>
+      <ModelModalityIcons :values="row.inputModalities" />
     </template>
     <template v-if="kind === 'image'" #cell-output-modalities="{ row }">
-      <span :title="modalitiesTitle(row.outputModalities)">
-        {{ modalityText(row.outputModalities) }}
-      </span>
+      <ModelModalityIcons :values="row.outputModalities" />
     </template>
     <template #cell-description="{ row }">
       <span class="models-description" :title="row.description ?? undefined">
