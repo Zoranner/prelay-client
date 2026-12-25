@@ -89,11 +89,11 @@ export function filterCatalogModels(rows: CatalogModelRow[], query: string) {
 
 export function formatContextWindow(value: number | null | undefined) {
   if (value == null || value <= 0) return "—";
-  if (value >= 1_000_000) return `${scaled(value / 1_000_000)}M`;
-  if (value >= 1_000) return `${scaled(value / 1_000)}K`;
+  if (value >= 1_000_000) return `${scaled(value / 1_000_000, 2)}M`;
+  if (value >= 1_000) return `${scaled(value / 1_000, 1)}K`;
   return `${value}`;
 }
 
-function scaled(value: number) {
-  return Math.round(value * 10) / 10;
+function scaled(value: number, digits: number) {
+  return Number(value.toFixed(digits));
 }

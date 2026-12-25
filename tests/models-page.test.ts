@@ -128,7 +128,9 @@ test("模型搜索在各自分类内匹配名称、ID 与描述", () => {
 });
 
 test("上下文窗口按紧凑单位展示且缺省显示占位符", () => {
-  expect(formatContextWindow(1_048_576)).toBe("1M");
+  expect(formatContextWindow(1_000_000)).toBe("1M");
+  expect(formatContextWindow(1_048_576)).toBe("1.05M");
+  expect(formatContextWindow(1_050_000)).toBe("1.05M");
   expect(formatContextWindow(272_000)).toBe("272K");
   expect(formatContextWindow(512)).toBe("512");
   expect(formatContextWindow(null)).toBe("—");
