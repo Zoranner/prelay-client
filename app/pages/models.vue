@@ -264,7 +264,10 @@ async function refreshModels() {
             </div>
           </template>
           <template #cell-description="{ row }">
-            <span :title="row.description ?? undefined">
+            <span
+              class="models-description"
+              :title="row.description ?? undefined"
+            >
               {{ row.description || "—" }}
             </span>
           </template>
@@ -332,7 +335,10 @@ async function refreshModels() {
             </span>
           </template>
           <template #cell-description="{ row }">
-            <span :title="row.description ?? undefined">
+            <span
+              class="models-description"
+              :title="row.description ?? undefined"
+            >
               {{ row.description || "—" }}
             </span>
           </template>
@@ -435,6 +441,14 @@ async function refreshModels() {
   align-items: center;
   gap: var(--spacing-xs);
   color: var(--st-text-secondary);
+}
+
+.models-description {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .models-muted {

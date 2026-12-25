@@ -229,3 +229,16 @@ test("模型页保留两个分类、右侧搜索、刷新和模态图标", () =>
   expect(page).not.toContain("cell-providers");
   expect(page).toContain('title="模型"');
 });
+
+test("最右侧描述列在单元格内截断并显示省略号", () => {
+  const page = source("pages/models.vue");
+
+  expect(page.match(/class="models-description"/g)).toHaveLength(2);
+  const ruleStart = page.indexOf(".models-description {");
+  expect(ruleStart).toBeGreaterThan(-1);
+  const rule = page.slice(ruleStart, page.indexOf("}", ruleStart));
+  expect(rule).toContain("display: block");
+  expect(rule).toContain("overflow: hidden");
+  expect(rule).toContain("text-overflow: ellipsis");
+  expect(rule).toContain("white-space: nowrap");
+});
