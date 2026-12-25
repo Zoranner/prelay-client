@@ -6,6 +6,12 @@ import {
   formatContextWindow,
 } from "../app/utils/model/catalog";
 import { modelBrandIcon } from "../app/utils/model/icons";
+import {
+  modelEmptyState,
+  modalityIcon,
+  modalityLabel,
+  modalityText,
+} from "../app/utils/model/display";
 import { reasoningEffortLabel } from "../app/utils/model/reasoning";
 
 const source = (path: string) =>
@@ -182,15 +188,19 @@ test("模型按厂商匹配名称前图标", () => {
 
 test("模型页保留两个分类、右侧搜索、刷新和模态图标", () => {
   const page = source("pages/models.vue");
+  const table = source("components/models/CatalogTable.vue");
+  const display = source("utils/model/display.ts");
 
   expect(page).toContain("useModelCatalog");
   expect(page).toContain("loadModelCatalogRequest");
   expect(page).toContain("catalogModelRows");
   expect(page).toContain("filterCatalogModels");
+  expect(page).toContain("modelEmptyState");
+  expect(page).toContain("ModelCatalogTable");
   expect(page).toContain("RadioGroup");
   expect(page).toContain("SearchInput");
-  expect(page).toContain("EmptyState");
   expect(page).toContain("Button");
+  expect(table).toContain("EmptyState");
   expect(page).toContain("label: `语言 ${languageRows.value.length}`");
   expect(page).toContain("label: `图像 ${imageRows.value.length}`");
   expect(page).toMatch(
@@ -204,41 +214,69 @@ test("模型页保留两个分类、右侧搜索、刷新和模态图标", () =>
   expect(page).toContain('semantic="primary"');
   expect(page).toContain("catalog_models_get");
   expect(page).toContain("margin-left: auto");
-  expect(page).toContain("languageColumns");
-  expect(page).toContain("imageColumns");
-  expect(page.match(/title: "模型", width: 184/g)).toHaveLength(2);
-  expect(page).not.toContain("width: 220");
-  expect(page).not.toContain("最大上下文");
-  expect(page).toContain('title: "推理档位"');
-  expect(page).toContain('title: "输入模态"');
-  expect(page).toContain('title: "输出模态"');
-  expect(page).toContain("TagGroup");
-  expect(page).toContain("reasoningEffortLabel");
-  expect(page).toContain("Icon");
-  expect(page).toContain("modalityIcon");
-  expect(page).toContain("modelBrandIcon");
-  expect(page).toContain("models-name__brand");
-  expect(page).toContain('class="models-modalities"');
-  expect(page).toContain("ph:text-aa");
+  expect(display).toContain("languageColumns");
+  expect(display).toContain("imageColumns");
+  expect(display.match(/title: "模型", width: 184/g)).toHaveLength(2);
+  expect(display).not.toContain("width: 220");
+  expect(display).not.toContain("最大上下文");
+  expect(display).toContain('title: "推理档位"');
+  expect(display).toContain('title: "输入模态"');
+  expect(display).toContain('title: "输出模态"');
+  expect(table).toContain("TagGroup");
+  expect(display).toContain("reasoningEffortLabel");
+  expect(table).toContain("Icon");
+  expect(display).toContain("modalityIcon");
+  expect(table).toContain("modelBrandIcon");
+  expect(table).toContain("models-name__brand");
+  expect(table).toContain('class="models-modalities"');
+  expect(display).toContain("ph:text-aa");
   expect(page).toContain("ph:image");
-  expect(page).toContain("ph:speaker-high");
-  expect(page).toContain("ph:video");
-  expect(page).toContain(":aria-label");
-  expect(page).toContain("filter === 'language'");
+  expect(display).toContain("ph:speaker-high");
+  expect(display).toContain("ph:video");
+  expect(table).toContain(":aria-label");
+  expect(table).toContain("kind === 'language'");
   expect(page).not.toContain("全部");
-  expect(page).not.toContain("cell-kind");
+  expect(table).not.toContain("cell-kind");
   expect(page).not.toContain("目录供应商");
-  expect(page).not.toContain("cell-providers");
+  expect(table).not.toContain("cell-providers");
   expect(page).toContain('title="模型"');
 });
 
-test("最右侧描述列在单元格内截断并显示省略号", () => {
-  const page = source("pages/models.vue");
+test("模型空状态按加载失败和搜索条件区分提示", () => {
+  expect(modelEmptyState(true, "")).toEqual({
+    icon: "ph:warning-circle",
+    title: "无法加载模型目录",
+    description: "管理服务没有返回模型目录，请检查连接后重试",
+  });
+  expect(modelEmptyState(false, "gpt")).toEqual({
+    icon: "ph:magnifying-glass",
+    title: "没有匹配的模型",
+    description: "换个关键词或模型类型再试",
+  });
+  expect(modelEmptyState(false, "")).toEqual({
+    icon: "ph:tray",
+    title: "当前分类暂无模型",
+    description: "服务端模型目录尚未配置这一类型的模型",
+  });
+});
 
-  expect(page.match(/class="models-description"/g)).toHaveLength(2);
-  const ruleStart = page.indexOf(".models-description {");
+test("模态标签和图标覆盖已知类型并回退未知类型", () => {
+  expect(modalityLabel("text")).toBe("文本");
+  expect(modalityLabel("unknown")).toBe("unknown");
+  expect(modalityIcon("image")).toBe("ph:image");
+  expect(modalityIcon("unknown")).toBe("ph:question");
+  expect(modalityText(["text", "audio"])).toBe("文本、音频");
+  expect(modalityText([])).toBe("—");
+});
+
+test("最右侧描述列在单元格内截断并显示省略号", () => {
+  const table = source("components/models/CatalogTable.vue");
+  const css = source("components/models/CatalogTable.css");
+
+  expect(table.match(/class="models-description"/g)).toHaveLength(1);
+  const ruleStart = css.indexOf(".models-description {");
   expect(ruleStart).toBeGreaterThan(-1);
-  const rule = page.slice(ruleStart, page.indexOf("}", ruleStart));
+  const rule = css.slice(ruleStart, css.indexOf("}", ruleStart));
   expect(rule).toContain("display: block");
   expect(rule).toContain("overflow: hidden");
   expect(rule).toContain("text-overflow: ellipsis");
