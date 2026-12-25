@@ -153,7 +153,7 @@ export function protocolIcon(protocol: string | null) {
         : "ph:question-fill";
 }
 
-/** 协议色只用于徽标右下角的圆形标记，主体保持中性以突出厂商标志。 */
+/** 协议色用于徽标主协议图标，右下角厂商标记保持中性。 */
 export function protocolIconColor(protocol: string | null) {
   return paletteColorVars[protocolTagPalette(protocol)];
 }

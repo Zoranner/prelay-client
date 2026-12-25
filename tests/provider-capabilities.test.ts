@@ -128,16 +128,27 @@ test("供应商表格协议列用徽标组件渲染，不再用标签", () => {
   expect(protocolsRule).not.toContain("overflow: hidden");
 });
 
-test("协议徽标用圆角矩形厂商底加右下角圆形图标", () => {
+test("协议徽标用圆角矩形协议底加右下角圆形厂商图标", () => {
   const badge = readFileSync(
     new URL("../app/components/providers/ProtocolBadge.vue", import.meta.url),
     "utf8",
   );
 
+  const template = badge.slice(
+    badge.indexOf("<template>"),
+    badge.indexOf("</template>"),
+  );
+  const glyphIndex = template.indexOf('class="protocol-badge__glyph"');
+  const markerIndex = template.indexOf('class="protocol-badge__marker"');
+  const vendorIndex = template.indexOf('class="protocol-badge__vendor"');
+
   expect(badge).toContain("icons/openai.svg");
   expect(badge).toContain("protocol-badge__vendor");
   expect(badge).toContain("protocol-badge__glyph");
   expect(badge).toContain("protocol-badge__marker");
+  expect(glyphIndex).toBeGreaterThan(-1);
+  expect(markerIndex).toBeGreaterThan(glyphIndex);
+  expect(vendorIndex).toBeGreaterThan(markerIndex);
   expect(badge).toContain('role="img"');
   expect(badge).toContain("border-radius: var(--radius-lg)");
   expect(badge).toContain("border-radius: 999px");
@@ -149,7 +160,7 @@ test("协议徽标用圆角矩形厂商底加右下角圆形图标", () => {
   expect(badge).toContain("var(--st-table-row-bg, var(--st-bg-elevated))");
 });
 
-test("协议徽标主体保持中性，协议色只用于右下角标记", () => {
+test("协议色用于主协议图标，右下角厂商标记保持中性", () => {
   const badge = readFileSync(
     new URL("../app/components/providers/ProtocolBadge.vue", import.meta.url),
     "utf8",
@@ -161,12 +172,21 @@ test("协议徽标主体保持中性，协议色只用于右下角标记", () =>
 
   const bodyRule = badge.slice(
     badge.indexOf(".protocol-badge {"),
-    badge.indexOf(".protocol-badge__vendor {"),
+    badge.indexOf(".protocol-badge__glyph {"),
   );
   expect(bodyRule).not.toContain("var(--protocol-color)");
 
-  const markerRule = badge.slice(badge.indexOf(".protocol-badge__marker {"));
-  expect(markerRule).toContain("var(--protocol-color)");
+  const glyphRule = badge.slice(
+    badge.indexOf(".protocol-badge__glyph {"),
+    badge.indexOf(".protocol-badge__marker {"),
+  );
+  expect(glyphRule).toContain("var(--protocol-color)");
+
+  const markerRule = badge.slice(
+    badge.indexOf(".protocol-badge__marker {"),
+    badge.indexOf(".protocol-badge__vendor {"),
+  );
+  expect(markerRule).not.toContain("var(--protocol-color)");
 });
 
 test("服务端目录供应商映射为表单协议、地址和模型", () => {

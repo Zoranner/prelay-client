@@ -14,7 +14,7 @@ const props = withDefaults(
   { compact: false },
 );
 
-// 三种上游协议都是 OpenAI 的接口形态，厂商标记统一用 OpenAI。
+// 三种上游协议都是 OpenAI 的接口形态，右下角厂商标记统一用 OpenAI。
 const vendorIcons: Record<string, { label: string; icon: string }> = {
   openai: { label: "OpenAI", icon: openaiIcon },
   chat_completions: { label: "OpenAI", icon: openaiIcon },
@@ -39,17 +39,16 @@ const label = computed(() =>
     :aria-label="label"
     :title="label"
   >
-    <img
-      v-if="vendor"
-      :src="vendor.icon"
-      :alt="vendor.label"
-      class="protocol-badge__vendor"
+    <Icon
+      :icon="protocolIcon(protocol)"
+      :size="compact ? 13 : 17"
+      class="protocol-badge__glyph"
     />
-    <span class="protocol-badge__marker">
-      <Icon
-        :icon="protocolIcon(protocol)"
-        :size="compact ? 8 : 10"
-        class="protocol-badge__glyph"
+    <span v-if="vendor" class="protocol-badge__marker">
+      <img
+        :src="vendor.icon"
+        :alt="vendor.label"
+        class="protocol-badge__vendor"
       />
     </span>
   </span>
@@ -73,10 +72,10 @@ const label = computed(() =>
   );
 }
 
-.protocol-badge__vendor {
-  width: 17px;
-  height: 17px;
-  filter: var(--pr-monochrome-icon-filter);
+.protocol-badge__glyph {
+  display: block;
+  flex: 0 0 auto;
+  color: var(--protocol-color);
 }
 
 .protocol-badge__marker {
@@ -88,16 +87,18 @@ const label = computed(() =>
   justify-content: center;
   width: 14px;
   height: 14px;
+  border: 1px solid color-mix(in srgb, var(--st-text-primary) 12%, transparent);
   border-radius: 999px;
-  background: var(--protocol-color);
-  background: color-mix(in srgb, var(--protocol-color) 82%, #000);
+  background: var(--st-table-row-bg, var(--st-bg-elevated));
   box-shadow: 0 0 0 2px var(--st-table-row-bg, var(--st-bg-elevated));
-  color: #fff;
 }
 
-.protocol-badge__glyph {
+.protocol-badge__vendor {
   display: block;
   flex: 0 0 auto;
+  width: 10px;
+  height: 10px;
+  filter: var(--pr-monochrome-icon-filter);
 }
 
 .protocol-badge--compact {
@@ -106,16 +107,16 @@ const label = computed(() =>
   border-radius: var(--radius-md);
 }
 
-.protocol-badge--compact .protocol-badge__vendor {
-  width: 13px;
-  height: 13px;
-}
-
 .protocol-badge--compact .protocol-badge__marker {
   right: -2px;
   bottom: -2px;
   width: 11px;
   height: 11px;
   box-shadow: 0 0 0 2px var(--st-table-row-bg, var(--st-bg-elevated));
+}
+
+.protocol-badge--compact .protocol-badge__vendor {
+  width: 8px;
+  height: 8px;
 }
 </style>
