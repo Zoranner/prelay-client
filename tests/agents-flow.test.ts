@@ -29,6 +29,8 @@ test("智能体工作区按安装状态、内容与设置职责分层", () => {
   expect(page).toContain('@click="refreshAgentClients"');
   expect(page).toContain('@click="openSettings(agentInstalled)"');
   expect(selection).toContain("agentSectionOptions");
+  expect(selection).toContain("agentSectionCounts");
+  expect(selection).toContain("agentSectionOptionsWithCounts");
   expect(selection).not.toContain("activeClient");
   expect(page).not.toContain('"agents_list"');
   expect(status).toContain('"agents_status"');

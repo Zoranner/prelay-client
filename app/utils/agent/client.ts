@@ -1,10 +1,12 @@
 import type {
   AgentInstallationForm,
+  AgentItem,
   AgentItemKind,
   AgentStatus,
 } from "~/types/relay";
 import codexIcon from "@lobehub/icons-static-svg/icons/codex.svg";
 import openaiIcon from "@lobehub/icons-static-svg/icons/openai.svg";
+import { hasUnresolvedError } from "~/utils/agent/itemDisplay";
 
 export type AgentSection = "rules" | AgentItemKind;
 export type AgentSectionOption = {
@@ -47,3 +49,28 @@ export const agentSectionOptions: AgentSectionOption[] = [
   { value: "skill", label: "Skill", icon: "ph:book-open-text" },
   { value: "hook", label: "Hook", icon: "ph:lightning" },
 ];
+
+export type AgentSectionCounts = Record<AgentItemKind, number>;
+
+export function agentSectionCounts(items: AgentItem[]): AgentSectionCounts {
+  const counts: AgentSectionCounts = {
+    plugin: 0,
+    mcp: 0,
+    skill: 0,
+    hook: 0,
+  };
+  for (const item of items) {
+    if (!hasUnresolvedError(item)) counts[item.kind] += 1;
+  }
+  return counts;
+}
+
+export function agentSectionOptionsWithCounts(
+  counts: AgentSectionCounts,
+): AgentSectionOption[] {
+  return agentSectionOptions.map((option) =>
+    option.value === "rules"
+      ? { ...option }
+      : { ...option, label: `${option.label} ${counts[option.value]}` },
+  );
+}

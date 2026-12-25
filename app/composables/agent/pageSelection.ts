@@ -1,6 +1,7 @@
 import type { AgentItem, AgentItemKind } from "~/types/relay";
 import {
-  agentSectionOptions,
+  agentSectionCounts,
+  agentSectionOptionsWithCounts,
   type AgentSection,
   type AgentSectionOption,
 } from "~/utils/agent/client";
@@ -14,8 +15,11 @@ type AgentPageWorkspace = {
 
 export function useAgentPageSelection(workspace: AgentPageWorkspace) {
   const activeSection = ref<AgentSection>("rules");
-  const availableSectionOptions = computed<AgentSectionOption[]>(
-    () => agentSectionOptions,
+  const sectionCounts = computed(() =>
+    agentSectionCounts(workspace.items.value),
+  );
+  const availableSectionOptions = computed<AgentSectionOption[]>(() =>
+    agentSectionOptionsWithCounts(sectionCounts.value),
   );
   const activeKind = computed<AgentItemKind | null>(() =>
     activeSection.value === "rules" ? null : activeSection.value,
