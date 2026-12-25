@@ -29,6 +29,16 @@ test("桌面壳层按仪表盘组织客户端入口", () => {
   expect(app).not.toContain("app-nav");
 });
 
+test("左侧导航将模型排在供应商之前", () => {
+  const navigation = source("components/dashboard/frame/Shell.vue");
+  const models = navigation.indexOf('label: "模型"');
+  const providers = navigation.indexOf('label: "供应商"');
+
+  expect(models).toBeGreaterThan(-1);
+  expect(providers).toBeGreaterThan(-1);
+  expect(models).toBeLessThan(providers);
+});
+
 test("仪表盘按选定范围展示指标、趋势和统计列表", () => {
   const page = source("pages/index.vue");
   const overview = source("components/dashboard/stats/Overview.vue");
