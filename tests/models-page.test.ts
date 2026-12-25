@@ -189,6 +189,14 @@ test("模型页保留两个分类、右侧搜索、刷新和模态图标", () =>
   expect(page).toContain("SearchInput");
   expect(page).toContain("EmptyState");
   expect(page).toContain("Button");
+  expect(page).toContain("label: `语言 ${languageRows.value.length}`");
+  expect(page).toContain("label: `图像 ${imageRows.value.length}`");
+  expect(page).toMatch(
+    /value: "language",\s+icon: "ph:chat-circle-text",\s+label: `语言/,
+  );
+  expect(page).toMatch(/value: "image",\s+icon: "ph:image",\s+label: `图像/);
+  expect(page).not.toContain("共 {{ tableRows.length }} 个模型");
+  expect(page).not.toContain("models-count");
   expect(page).toContain("#header-actions");
   expect(page).toContain('icon="ph:arrows-clockwise"');
   expect(page).toContain('semantic="primary"');

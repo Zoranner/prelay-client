@@ -60,8 +60,16 @@ const pending = computed(
 );
 const failed = computed(() => status.value === "error");
 const filterOptions = computed(() => [
-  { value: "language", label: `语言模型 ${languageRows.value.length}` },
-  { value: "image", label: `图像生成 ${imageRows.value.length}` },
+  {
+    value: "language",
+    icon: "ph:chat-circle-text",
+    label: `语言 ${languageRows.value.length}`,
+  },
+  {
+    value: "image",
+    icon: "ph:image",
+    label: `图像 ${imageRows.value.length}`,
+  },
 ]);
 const emptyState = computed(() => {
   if (failed.value) {
@@ -181,7 +189,6 @@ async function refreshModels() {
             variant="button"
             @update:model-value="updateFilter"
           />
-          <span class="models-count">共 {{ tableRows.length }} 个模型</span>
           <SearchInput
             :model-value="query"
             class="models-search"
@@ -362,12 +369,6 @@ async function refreshModels() {
 .models-search {
   margin-left: auto;
   width: min(320px, 100%);
-}
-
-.models-count {
-  color: var(--st-text-secondary);
-  font-size: 12px;
-  white-space: nowrap;
 }
 
 .models-table {
