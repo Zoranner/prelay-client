@@ -1,11 +1,23 @@
 import { expect, test } from "bun:test";
 import { existsSync, readFileSync } from "node:fs";
+import { extensionSectionOptions } from "../app/utils/extension/sections";
 
 const source = (path: string) =>
   readFileSync(new URL(`../app/${path}`, import.meta.url), "utf8").replace(
     /\r\n/g,
     "\n",
   );
+
+test("扩展分类标签按目录加载结果显示数量", () => {
+  expect(extensionSectionOptions({})).toEqual([
+    { value: "rule", label: "规则", icon: "ph:notebook" },
+    { value: "plugin", label: "插件", icon: "ph:package" },
+  ]);
+  expect(extensionSectionOptions({ rule: 3, plugin: 0 })).toEqual([
+    { value: "rule", label: "规则 3", icon: "ph:notebook" },
+    { value: "plugin", label: "插件 0", icon: "ph:package" },
+  ]);
+});
 
 test("扩展表格显示名称、版本和可复制的仓库地址", () => {
   const catalogTable = source("components/extensions/CatalogTable.vue");
@@ -127,7 +139,7 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
     agentClient.indexOf('value: "skill"'),
   );
   expect(page).not.toContain("ph:plugs-connected");
-  expect(page).toContain('value: "plugin"');
+  expect(source("utils/extension/sections.ts")).toContain('value: "plugin"');
   expect(catalog).toContain("plugin: emptyCatalog()");
   expect(source("types/relay.ts")).toContain(
     "export type ExtensionCatalogPackage = ExtensionPackage;",
@@ -149,6 +161,9 @@ test("扩展页独立成页并沿用统一分类表格与单层操作表面", ()
   expect(library).toContain(
     "extensionCatalogKinds.map((kind) => catalog.load(kind))",
   );
+  expect(library).toContain("catalog.loaded.value[kind]");
+  expect(library).toContain("catalog.catalogs.value[kind].packages.length");
+  expect(page).toContain("extensionSectionOptions(extensionCounts.value)");
   expect(installJobs).toContain('"extensions_install"');
   expect(page).not.toContain("batchUpdating");
   expect(source("composables/agent/itemActions.ts")).toContain(

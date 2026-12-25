@@ -8,6 +8,10 @@ import ExtensionDetailDrawer from "~/components/extensions/DetailDrawer.vue";
 import ExtensionInstallDrawer from "~/components/extensions/install/Drawer.vue";
 import PanelSection from "~/components/shell/layout/PanelSection.vue";
 import { useRelayStore } from "~/stores/relay";
+import {
+  extensionSectionOptions,
+  type ExtensionSectionOption,
+} from "~/utils/extension/sections";
 
 const { bootstrap } = useRelayStore();
 const agentWorkspace = useAgentWorkspace();
@@ -16,6 +20,7 @@ const extensionLibrary = useExtensionLibrary({
 });
 const {
   activeSection: extensionSection,
+  counts: extensionCounts,
   loading: extensionLoading,
   openDetails: openExtensionDetails,
   openInstall: openExtensionInstall,
@@ -27,14 +32,9 @@ const {
 } = extensionLibrary;
 const { activeJobs, install: installExtension } = useExtensionInstallJobs();
 
-const sectionOptions: Array<{
-  value: ExtensionCatalogKind;
-  label: string;
-  icon: string;
-}> = [
-  { value: "rule", label: "规则", icon: "ph:notebook" },
-  { value: "plugin", label: "插件", icon: "ph:package" },
-];
+const sectionOptions = computed<ExtensionSectionOption[]>(() =>
+  extensionSectionOptions(extensionCounts.value),
+);
 const agentInstalled = computed(() =>
   Boolean(agentWorkspace.status.value?.installed),
 );

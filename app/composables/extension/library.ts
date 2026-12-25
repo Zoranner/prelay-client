@@ -18,6 +18,15 @@ export function useExtensionLibrary(options: ExtensionLibraryOptions) {
     () => catalog.catalogs.value[activeSection.value].packages,
   );
   const loading = computed(() => catalog.loading.value[activeSection.value]);
+  const counts = computed<Partial<Record<ExtensionCatalogKind, number>>>(() => {
+    const result: Partial<Record<ExtensionCatalogKind, number>> = {};
+    for (const kind of extensionCatalogKinds) {
+      if (catalog.loaded.value[kind]) {
+        result[kind] = catalog.catalogs.value[kind].packages.length;
+      }
+    }
+    return result;
+  });
 
   function openDetails(extension: ExtensionCatalogPackage) {
     selected.value = extension;
@@ -44,6 +53,7 @@ export function useExtensionLibrary(options: ExtensionLibraryOptions) {
 
   return {
     activeSection,
+    counts,
     loading,
     openDetails,
     openInstall,
