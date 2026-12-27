@@ -1,3 +1,4 @@
+#[cfg(windows)]
 use std::path::Path;
 
 #[cfg(windows)]
@@ -5,7 +6,9 @@ use tempfile::tempdir;
 
 #[cfg(windows)]
 use super::install::install_directory_has_process;
-use super::install::{installer_arguments, path_is_within_install_dir};
+use super::install::installer_arguments;
+#[cfg(windows)]
+use super::install::path_is_within_install_dir;
 
 #[test]
 fn uses_inno_silent_install_arguments() {
@@ -15,6 +18,7 @@ fn uses_inno_silent_install_arguments() {
     );
 }
 
+#[cfg(windows)]
 #[test]
 fn process_path_must_be_inside_the_install_directory() {
     let install_dir = Path::new(r"C:\Users\me\AppData\Local\Programs\ChatGPT");

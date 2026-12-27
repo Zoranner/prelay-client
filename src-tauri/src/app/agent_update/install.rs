@@ -1,7 +1,7 @@
-use std::{
-    path::{Path, PathBuf},
-    process::ExitStatus,
-};
+use std::{path::Path, process::ExitStatus};
+
+#[cfg(windows)]
+use std::path::PathBuf;
 
 use crate::{agents::chatgpt_desktop_install_state, relay::client::ClientError};
 
@@ -9,6 +9,7 @@ pub(super) fn installer_arguments() -> Vec<&'static str> {
     vec!["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"]
 }
 
+#[cfg(windows)]
 pub(super) fn path_is_within_install_dir(process_path: &Path, install_dir: &Path) -> bool {
     normalize_path(install_dir).is_some_and(|install_dir| {
         normalize_path(process_path)
@@ -16,6 +17,7 @@ pub(super) fn path_is_within_install_dir(process_path: &Path, install_dir: &Path
     })
 }
 
+#[cfg(windows)]
 fn normalize_path(path: &Path) -> Option<PathBuf> {
     let text = path.to_string_lossy().replace('/', "\\");
     let text = text
