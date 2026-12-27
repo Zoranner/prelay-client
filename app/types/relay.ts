@@ -299,6 +299,22 @@ export interface AgentStatus {
   installations: AgentInstallation[];
 }
 
+export type AgentInstallPhase =
+  | "idle"
+  | "checking"
+  | "downloading"
+  | "installing"
+  | "deferred"
+  | "failed"
+  | "installed";
+
+export interface AgentInstallStatus {
+  phase: AgentInstallPhase;
+  version?: string | null;
+  downloadProgress?: number | null;
+  errorCode?: string | null;
+}
+
 export type ExtensionArtifactKind = "rule" | "mcp" | "skill" | "hook";
 export type ExtensionCatalogKind = "rule" | "plugin";
 export type ExtensionInstallAction =

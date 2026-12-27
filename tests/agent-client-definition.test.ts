@@ -16,7 +16,7 @@ test("智能体只保留一个 Codex 身份", () => {
   });
 });
 
-test("安装形态分别显示，Codex CLI 在左、ChatGPT 在右", () => {
+test("安装形态分别显示，ChatGPT 在左、Codex CLI 在右", () => {
   expect(
     agentIdentitiesFor({
       installed: true,
@@ -28,16 +28,16 @@ test("安装形态分别显示，Codex CLI 在左、ChatGPT 在右", () => {
     }),
   ).toEqual([
     {
-      form: "cli",
-      label: "Codex CLI",
-      icon: expect.stringContaining("codex.svg"),
-      version: "1.0.0",
-    },
-    {
       form: "desktop",
       label: "ChatGPT",
       icon: expect.stringContaining("openai.svg"),
       version: "26.1.0",
+    },
+    {
+      form: "cli",
+      label: "Codex CLI",
+      icon: expect.stringContaining("codex.svg"),
+      version: "1.0.0",
     },
   ]);
   expect(
