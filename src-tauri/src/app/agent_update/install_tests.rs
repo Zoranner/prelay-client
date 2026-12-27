@@ -1,10 +1,11 @@
 use std::path::Path;
 
+#[cfg(windows)]
 use tempfile::tempdir;
 
-use super::install::{
-    install_directory_has_process, installer_arguments, path_is_within_install_dir,
-};
+#[cfg(windows)]
+use super::install::install_directory_has_process;
+use super::install::{installer_arguments, path_is_within_install_dir};
 
 #[test]
 fn uses_inno_silent_install_arguments() {

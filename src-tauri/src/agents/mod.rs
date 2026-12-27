@@ -20,7 +20,7 @@ pub use model::{
 
 pub(crate) use discovery::{chatgpt_desktop_install_state, ChatgptDesktopInstall};
 pub(crate) use discovery::{chatgpt_desktop_version, command_client_version, command_path};
-#[cfg(test)]
+#[cfg(all(test, windows))]
 pub(crate) use discovery::{match_offline_chatgpt_install, OfflineChatgptInstall};
 pub(crate) use integrations::codex::{
     mcp_manifest_fingerprint as codex_mcp_manifest_fingerprint,

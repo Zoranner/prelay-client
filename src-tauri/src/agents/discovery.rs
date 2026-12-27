@@ -197,6 +197,7 @@ pub(crate) fn chatgpt_offline_install_version(
     .then(|| display_version.to_string())
 }
 
+#[cfg(windows)]
 pub(crate) fn match_offline_chatgpt_install(
     display_name: &str,
     publisher: &str,
@@ -212,16 +213,6 @@ pub(crate) fn match_offline_chatgpt_install(
             .filter(|location| !location.is_empty())
             .map(PathBuf::from),
     })
-}
-
-#[cfg(not(windows))]
-pub(crate) fn match_offline_chatgpt_install(
-    _display_name: &str,
-    _publisher: &str,
-    _display_version: &str,
-    _install_location: Option<&str>,
-) -> Option<OfflineChatgptInstall> {
-    None
 }
 
 #[cfg(windows)]
