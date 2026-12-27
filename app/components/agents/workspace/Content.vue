@@ -1,15 +1,16 @@
 <script setup lang="ts">
 defineOptions({ name: "AgentWorkspaceContent" });
 
-import { Button, EmptyState, Loading, Popover, RadioGroup } from "@stellar/ui";
-import type { AgentItem, AgentStatus } from "~/types/relay";
+import { Button, Popover, RadioGroup } from "@stellar/ui";
+import type { AgentInstallStatus, AgentItem, AgentStatus } from "~/types/relay";
+import { agentInstallDisplay } from "~/utils/agent/installDisplay";
 import {
-  agentIdentitiesFor,
   type AgentSection,
   type AgentSectionOption,
 } from "~/utils/agent/client";
 import AgentIcon from "~/components/agents/AgentIcon.vue";
 import AgentIdentity from "~/components/agents/AgentIdentity.vue";
+import AgentInstallIcon from "~/components/agents/AgentInstallIcon.vue";
 import AgentHookList from "~/components/agents/workspace/items/HookList.vue";
 import AgentMcpList from "~/components/agents/workspace/items/McpList.vue";
 import AgentPluginList from "~/components/agents/workspace/items/PluginList.vue";
@@ -22,10 +23,8 @@ const activeSection = defineModel<AgentSection>("activeSection", {
 });
 const props = defineProps<{
   rules: string;
-  contentLoading: boolean;
-  agentInstalled: boolean;
-  statusLoaded: boolean;
   status: AgentStatus | null;
+  installStatus: AgentInstallStatus | null;
   itemPending: boolean;
   sectionItems: AgentItem[];
   sectionOptions: AgentSectionOption[];
@@ -34,22 +33,8 @@ const emit = defineEmits<{
   uninstall: [item: AgentItem];
 }>();
 
-const ready = computed(
-  () => props.statusLoaded && !props.contentLoading && props.agentInstalled,
-);
-const identities = computed(() => agentIdentitiesFor(props.status));
-const singleIdentity = computed(() =>
-  identities.value.length === 1 ? (identities.value[0] ?? null) : null,
-);
-const installationLabel = computed(
-  () =>
-    `已安装：${identities.value
-      .map((identity) =>
-        identity.version
-          ? `${identity.label} ${identity.version}`
-          : identity.label,
-      )
-      .join("、")}`,
+const installDisplay = computed(() =>
+  agentInstallDisplay(props.status, props.installStatus),
 );
 
 function updateActiveSection(value: string | number | boolean | null) {
@@ -58,22 +43,7 @@ function updateActiveSection(value: string | number | boolean | null) {
 </script>
 
 <template>
-  <WorkspaceLayout :ready="ready">
-    <template #status>
-      <Loading v-if="!statusLoaded" visible text="正在检测智能体安装状态..." />
-      <Loading
-        v-else-if="contentLoading"
-        visible
-        text="正在读取智能体设置..."
-      />
-      <EmptyState
-        v-else
-        size="small"
-        icon="ph:tray"
-        title="未安装智能体"
-        description="当前本机没有已安装的智能体"
-      />
-    </template>
+  <WorkspaceLayout>
     <template #toolbar>
       <RadioGroup
         :model-value="activeSection"
@@ -81,35 +51,56 @@ function updateActiveSection(value: string | number | boolean | null) {
         variant="button"
         @update:model-value="updateActiveSection"
       />
-      <div v-if="identities.length > 1" class="agent-installations">
+      <div class="agent-installations">
         <Popover trigger="hover" position="bottom" align="right">
           <Button
             class="agent-installations__trigger"
             variant="text"
-            :aria-label="installationLabel"
+            :aria-label="installDisplay.triggerLabel"
           >
             <span class="agent-installations__icons" aria-hidden="true">
               <span
-                v-for="identity in identities"
-                :key="identity.form"
+                class="agent-installations__icon agent-installations__icon--primary"
+              >
+                <AgentInstallIcon
+                  :definition="installDisplay.chatgpt.identity"
+                  :mode="installDisplay.chatgpt.mode"
+                  :progress="installDisplay.chatgpt.progress"
+                />
+              </span>
+              <span
+                v-if="installDisplay.codexCli"
                 class="agent-installations__icon"
               >
-                <AgentIcon :definition="identity" :size="16" />
+                <AgentIcon
+                  :definition="installDisplay.codexCli.identity"
+                  :size="16"
+                />
               </span>
             </span>
           </Button>
           <template #content>
-            <div class="agent-installations__list">
+            <div
+              class="agent-installations__list"
+              :class="{
+                'agent-installations__list--wide': installDisplay.wide,
+              }"
+            >
               <AgentIdentity
-                v-for="identity in identities"
-                :key="identity.form"
-                :identity="identity"
+                :identity="installDisplay.chatgpt.identity"
+                :status-text="installDisplay.chatgpt.status"
+                :tone="installDisplay.chatgpt.tone"
+              />
+              <AgentIdentity
+                v-if="installDisplay.codexCli"
+                :identity="installDisplay.codexCli.identity"
+                :status-text="installDisplay.codexCli.status"
+                :tone="installDisplay.codexCli.tone"
               />
             </div>
           </template>
         </Popover>
       </div>
-      <AgentIdentity v-else-if="singleIdentity" :identity="singleIdentity" />
     </template>
     <AgentRulesPreview v-if="activeSection === 'rules'" :content="rules" />
     <AgentPluginList
@@ -147,7 +138,10 @@ function updateActiveSection(value: string | number | boolean | null) {
 }
 
 .agent-installations__trigger {
-  padding-inline: var(--spacing-xs);
+  width: 40px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: var(--radius-md);
 }
 
 .agent-installations__trigger:hover,
@@ -160,17 +154,29 @@ function updateActiveSection(value: string | number | boolean | null) {
   opacity: 0.78;
 }
 
+.agent-installations__trigger:focus-visible {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--st-primary) 30%, transparent);
+}
+
 .agent-installations__icons {
   display: inline-flex;
   align-items: center;
+  isolation: isolate;
   transition: opacity 120ms ease;
 }
 
 .agent-installations__icon {
   display: grid;
+  position: relative;
   width: 20px;
   height: 20px;
+  flex: 0 0 auto;
   place-items: center;
+}
+
+.agent-installations__icon--primary {
+  z-index: 2;
+  filter: drop-shadow(0 0 0.75px var(--st-bg-base));
 }
 
 .agent-installations__icon + .agent-installations__icon {
@@ -178,7 +184,28 @@ function updateActiveSection(value: string | number | boolean | null) {
 }
 
 .agent-installations__list {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--spacing-md);
+}
+
+.agent-installations__list--wide {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* @stellar/ui Popover 默认最小宽度为 200px，按原型固定单列与双列宽度。 */
+:global(body > div.fixed:has(.agent-installations__list)) {
+  min-width: 0;
+  width: 148px;
+}
+
+:global(body > div.fixed:has(.agent-installations__list--wide)) {
+  width: 280px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agent-installations__icons {
+    transition: none;
+  }
 }
 </style>

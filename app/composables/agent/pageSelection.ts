@@ -9,8 +9,6 @@ import { hasUnresolvedError } from "~/utils/agent/itemDisplay";
 
 type AgentPageWorkspace = {
   items: Ref<AgentItem[]>;
-  itemsLoading: Ref<boolean>;
-  settingsLoading: Ref<boolean>;
 };
 
 export function useAgentPageSelection(workspace: AgentPageWorkspace) {
@@ -32,10 +30,6 @@ export function useAgentPageSelection(workspace: AgentPageWorkspace) {
       : [],
   );
 
-  function isAgentContentLoading() {
-    return workspace.itemsLoading.value || workspace.settingsLoading.value;
-  }
-
   watch(
     availableSectionOptions,
     (options) => {
@@ -49,7 +43,6 @@ export function useAgentPageSelection(workspace: AgentPageWorkspace) {
   return {
     activeSection,
     availableSectionOptions,
-    isAgentContentLoading,
     sectionItems,
   };
 }

@@ -11,6 +11,11 @@ test("智能体页面只编排路由级状态，展示和设置由领域组件�
   const page = source("pages/agents.vue");
   const shell = source("components/dashboard/frame/Shell.vue");
   const clientContent = source("components/agents/workspace/Content.vue");
+  const install = source("composables/agent/install.ts");
+  const nativeApp = readFileSync(
+    new URL("../src-tauri/src/app/mod.rs", import.meta.url),
+    "utf8",
+  );
   const extensionsPage = source("pages/extensions.vue");
   const selection = source("composables/agent/pageSelection.ts");
   const drawer = source("components/agents/settings/Drawer.vue");
@@ -40,6 +45,21 @@ test("智能体页面只编排路由级状态，展示和设置由领域组件�
   expect(clientContent).toContain("AgentIdentity");
   expect(clientContent).toContain("Popover");
   expect(clientContent).not.toContain('aria-label="配置"');
+  expect(page).toContain("agentInstall.start()");
+  expect(page).toContain("agentInstall.stop()");
+  expect(install).toContain('"agent-install:status"');
+  expect(install).toContain('"agent_install_status"');
+  expect(install).toContain("refreshAgentStatus");
+  expect(install).toContain("AGENT_INSTALL_TRANSIENT_MS");
+  expect(install).toContain("suppressedTransientKey");
+  expect(install).toContain("window.setTimeout");
+  expect(clientContent).toContain("installStatus");
+  expect(clientContent).toContain("agentInstallDisplay");
+  expect(clientContent).not.toContain("检测到智能体安装目录下的进程");
+  expect(clientContent).not.toContain("安装更新");
+  expect(clientContent).not.toContain("重新检查");
+  expect(nativeApp).toContain("agent_update::agent_install_status");
+  expect(nativeApp).toContain("agent_update::start");
   expect(extensionsPage).toContain("@update:model-value");
   expect(extensionsPage).toContain("<ExtensionCatalogTable");
   expect(selection).toContain("agentSectionOptions");

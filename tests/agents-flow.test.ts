@@ -15,8 +15,10 @@ test("智能体工作区按安装状态、内容与设置职责分层", () => {
   const sync = source("composables/agent/sync.ts");
   const selection = source("composables/agent/pageSelection.ts");
   const agentIcon = source("components/agents/AgentIcon.vue");
+  const agentInstallIcon = source("components/agents/AgentInstallIcon.vue");
   const agentIdentity = source("components/agents/AgentIdentity.vue");
   const content = source("components/agents/workspace/Content.vue");
+  const installDisplay = source("utils/agent/installDisplay.ts");
   const settings = source("composables/agent/settings.ts");
   const rulesPreview = source("components/agents/workspace/RulesPreview.vue");
 
@@ -47,17 +49,46 @@ test("智能体工作区按安装状态、内容与设置职责分层", () => {
 
   expect(agentIcon).toContain("agentDefinition");
   expect(agentIcon).toContain("var(--pr-monochrome-icon-filter)");
-  expect(content).toContain('text="正在检测智能体安装状态..."');
-  expect(content).toContain('text="正在读取智能体设置..."');
-  expect(content).toContain("未安装智能体");
-  expect(content).toContain("当前本机没有已安装的智能体");
-  expect(content).toContain("agentIdentitiesFor(props.status)");
-  expect(content).toContain('v-for="identity in identities"');
+  expect(agentInstallIcon).toContain(
+    "clip-path: inset(calc(100% - var(--agent-install-progress)) 0 0 0)",
+  );
+  expect(agentInstallIcon).toContain("agent-install-breathe");
+  expect(agentInstallIcon).toContain("prefers-reduced-motion");
+  expect(installDisplay).toContain("export function agentInstallDisplay");
+  expect(content).toContain(
+    "agentInstallDisplay(props.status, props.installStatus)",
+  );
+  expect(content).not.toContain("EmptyState");
+  expect(content).not.toContain("Loading");
+  expect(content).not.toContain("未安装智能体");
+  expect(content).not.toContain("正在检测智能体安装状态...");
+  expect(content).not.toContain("agentInstalled");
+  expect(content).not.toContain("statusLoaded");
+  expect(content).not.toContain("重新检查");
   expect(content).toContain('<Popover trigger="hover"');
+  expect(content).toContain("AgentInstallIcon");
   expect(content).toContain("agent-installations__icons");
+  expect(content).toContain("width: 148px;");
+  expect(content).toContain("width: 280px;");
+  expect(content).toContain(
+    "grid-template-columns: repeat(2, minmax(0, 1fr));",
+  );
+  expect(content).toContain(
+    ":global(body > div.fixed:has(.agent-installations__list))",
+  );
+  const popoverContent =
+    content.match(/<template #content>([\s\S]*?)<\/template>/)?.[1] ?? "";
+  expect(popoverContent.indexOf("installDisplay.chatgpt")).toBeGreaterThan(-1);
+  expect(popoverContent.indexOf("installDisplay.codexCli")).toBeGreaterThan(
+    popoverContent.indexOf("installDisplay.chatgpt"),
+  );
   expect(content).not.toContain("ph:caret-down");
   expect(agentIdentity).toContain("identity.label");
-  expect(agentIdentity).toContain("identity.version");
+  expect(agentIdentity).toContain("displayStatus");
+  expect(agentIdentity).toContain("data-tone");
+  expect(agentIdentity).toContain(
+    "grid-template-columns: minmax(0, 1fr) 32px;",
+  );
   expect(agentIdentity).toContain("agent-identity__icon");
   expect(content).toContain("AgentRulesPreview");
   expect(content).toContain("AgentPluginList");

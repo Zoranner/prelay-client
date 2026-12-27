@@ -15,12 +15,7 @@ const {
   settings: cachedAgentSettings,
 } = workspace;
 const selection = useAgentPageSelection(workspace);
-const {
-  activeSection,
-  availableSectionOptions,
-  isAgentContentLoading,
-  sectionItems,
-} = selection;
+const { activeSection, availableSectionOptions, sectionItems } = selection;
 const pageData = useAgentPageData();
 const {
   bootstrap,
@@ -30,6 +25,8 @@ const {
 } = pageData;
 const { pending: agentsPending, invokeLocalCommand } = useLocalCommand();
 const pending = computed(() => agentsPending.value || pagePending.value);
+const agentInstall = useAgentInstall();
+const { status: agentInstallStatus } = agentInstall;
 const agentInstalled = computed(
   () => statusLoaded.value && Boolean(agentStatus.value?.installed),
 );
@@ -91,6 +88,7 @@ async function refreshAgentClients() {
 
 onMounted(() => {
   void loadAgentPage();
+  void agentInstall.start();
 });
 
 watch(
@@ -116,6 +114,7 @@ watch(showSettings, (visible) => {
 
 onBeforeUnmount(() => {
   settingsExitRegistration?.unregister();
+  agentInstall.stop();
 });
 </script>
 
@@ -147,13 +146,11 @@ onBeforeUnmount(() => {
         <AgentWorkspaceContent
           v-model:active-section="activeSection"
           :rules="activeRules"
-          :content-loading="isAgentContentLoading()"
-          :agent-installed="agentInstalled"
-          :status-loaded="statusLoaded"
           :status="agentStatus"
           :item-pending="pending"
           :section-items="sectionItems"
           :section-options="availableSectionOptions"
+          :install-status="agentInstallStatus"
           @uninstall="itemActions.uninstall"
         />
       </div>
