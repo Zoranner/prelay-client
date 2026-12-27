@@ -1,6 +1,10 @@
+use std::path::Path;
+
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine as _};
+use futures_util::StreamExt;
 use reqwest::{header::AUTHORIZATION, Method};
 use serde::{de::DeserializeOwned, Serialize};
+use tokio::io::AsyncWriteExt;
 
 use crate::identity::credentials::{CredentialRecord, CredentialStore};
 
@@ -78,6 +82,52 @@ impl<'a> ApiClient<'a> {
             .await
             .map(|bytes| bytes.to_vec())
             .map_err(network_error)
+    }
+
+    pub async fn download_to_file(
+        &self,
+        path: &str,
+        destination: &Path,
+    ) -> Result<(), ClientError> {
+        self.download_to_file_with_progress(path, destination, |_| {})
+            .await
+    }
+
+    pub async fn download_to_file_with_progress<F>(
+        &self,
+        path: &str,
+        destination: &Path,
+        mut on_progress: F,
+    ) -> Result<(), ClientError>
+    where
+        F: FnMut(u8),
+    {
+        let response = self.send_authenticated_response(Method::GET, path).await?;
+        let total = response.content_length().filter(|length| *length > 0);
+        let mut file = tokio::fs::File::create(destination)
+            .await
+            .map_err(download_storage_error)?;
+        let mut downloaded = 0_u64;
+        let mut last_progress = None;
+        if total.is_some() {
+            last_progress = Some(0);
+            on_progress(0);
+        }
+        let mut stream = response.bytes_stream();
+        while let Some(chunk) = stream.next().await {
+            let chunk = chunk.map_err(network_error)?;
+            file.write_all(&chunk)
+                .await
+                .map_err(download_storage_error)?;
+            downloaded = downloaded.saturating_add(chunk.len() as u64);
+            if let Some(progress) = download_percent(downloaded, total) {
+                if last_progress != Some(progress) {
+                    last_progress = Some(progress);
+                    on_progress(progress);
+                }
+            }
+        }
+        file.flush().await.map_err(download_storage_error)
     }
 
     pub async fn post<T: DeserializeOwned, B: Serialize + ?Sized>(
@@ -297,3 +347,17 @@ impl<'a> ApiClient<'a> {
         Ok(format!("{}{}", self.base_url, path))
     }
 }
+
+fn download_storage_error(error: std::io::Error) -> ClientError {
+    ClientError::new("download_storage_error", error.to_string())
+}
+
+fn download_percent(downloaded: u64, total: Option<u64>) -> Option<u8> {
+    let total = total.filter(|total| *total > 0)?;
+    let downloaded = u128::from(downloaded.min(total));
+    Some(((downloaded * 100) / u128::from(total)) as u8)
+}
+
+#[cfg(test)]
+#[path = "request_tests.rs"]
+mod request_tests;

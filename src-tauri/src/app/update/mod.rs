@@ -1,7 +1,7 @@
 use std::path::Path;
 
 mod install;
-mod model;
+pub(crate) mod model;
 mod relaunch;
 mod remote;
 mod startup;

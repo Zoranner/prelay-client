@@ -52,6 +52,12 @@ impl ExtensionActivity {
             .map(|guard| ExtensionExclusive { _guard: guard })
     }
 
+    pub(crate) async fn exclusive(&self) -> ExtensionExclusive<'_> {
+        ExtensionExclusive {
+            _guard: self.gate.write().await,
+        }
+    }
+
     pub(crate) fn is_idle(&self) -> bool {
         self.active.load(Ordering::Acquire) == 0
     }

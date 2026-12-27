@@ -12,6 +12,7 @@ use super::super::{
 };
 #[cfg(windows)]
 use super::super::{chatgpt_offline_install_version, chatgpt_package_version, newest_version};
+use super::super::{match_offline_chatgpt_install, OfflineChatgptInstall};
 #[cfg(windows)]
 use super::write;
 
@@ -121,6 +122,36 @@ fn matches_the_offline_chatgpt_installation_registration() {
     );
     assert_eq!(
         chatgpt_offline_install_version("Codex 0.9.0", "OpenAI", "0.9.0"),
+        None
+    );
+}
+
+#[cfg(windows)]
+#[test]
+fn keeps_the_offline_installation_directory_for_process_detection() {
+    assert_eq!(
+        match_offline_chatgpt_install(
+            "ChatGPT 26.1.0",
+            "OpenAI",
+            "26.1.0",
+            Some(r"C:\Users\me\AppData\Local\Programs\ChatGPT")
+        ),
+        Some(OfflineChatgptInstall {
+            version: "26.1.0".to_string(),
+            install_location: Some(std::path::PathBuf::from(
+                r"C:\Users\me\AppData\Local\Programs\ChatGPT"
+            )),
+        })
+    );
+    assert_eq!(
+        match_offline_chatgpt_install("ChatGPT 26.1.0", "OpenAI", "26.1.0", Some("  ")),
+        Some(OfflineChatgptInstall {
+            version: "26.1.0".to_string(),
+            install_location: None,
+        })
+    );
+    assert_eq!(
+        match_offline_chatgpt_install("ChatGPT 26.1.0", "Other", "26.1.0", None),
         None
     );
 }

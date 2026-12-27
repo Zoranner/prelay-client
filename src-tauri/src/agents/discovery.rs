@@ -46,6 +46,18 @@ const PACKAGE_FAMILIES_KEY: &str = "Software\\Classes\\Local Settings\\Software\
 #[cfg(windows)]
 const UNINSTALL_KEY: &str = "Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall";
 
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct OfflineChatgptInstall {
+    pub version: String,
+    pub install_location: Option<PathBuf>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct ChatgptDesktopInstall {
+    pub offline: Option<OfflineChatgptInstall>,
+    pub appmodel_version: Option<String>,
+}
+
 pub fn agent_status() -> AgentStatus {
     agent_status_with(|| integration().installations())
 }
@@ -86,16 +98,36 @@ pub(crate) fn command_path(command: &str) -> Option<PathBuf> {
 /// ChatGPT 桌面端有应用商店包和离线安装包两种安装形态，分别注册在当前用户的包仓库和卸载注册表。
 #[cfg(windows)]
 pub(crate) fn chatgpt_desktop_version() -> Option<String> {
+    let install = chatgpt_desktop_install_state();
     newest_version(
-        chatgpt_package_versions()
+        install
+            .appmodel_version
             .into_iter()
-            .chain(chatgpt_offline_install_versions()),
+            .chain(install.offline.map(|offline| offline.version)),
     )
 }
 
 #[cfg(not(windows))]
 pub(crate) fn chatgpt_desktop_version() -> Option<String> {
     None
+}
+
+#[cfg(windows)]
+pub(crate) fn chatgpt_desktop_install_state() -> ChatgptDesktopInstall {
+    let mut offline = chatgpt_offline_installs();
+    offline.sort_by(|left, right| {
+        (version_rank(&left.version), &left.version)
+            .cmp(&(version_rank(&right.version), &right.version))
+    });
+    ChatgptDesktopInstall {
+        offline: offline.pop(),
+        appmodel_version: newest_version(chatgpt_package_versions()),
+    }
+}
+
+#[cfg(not(windows))]
+pub(crate) fn chatgpt_desktop_install_state() -> ChatgptDesktopInstall {
+    ChatgptDesktopInstall::default()
 }
 
 #[cfg(windows)]
@@ -114,8 +146,8 @@ fn chatgpt_package_versions() -> Vec<String> {
 }
 
 #[cfg(windows)]
-fn chatgpt_offline_install_versions() -> Vec<String> {
-    let mut versions = Vec::new();
+fn chatgpt_offline_installs() -> Vec<OfflineChatgptInstall> {
+    let mut installations = Vec::new();
     for hive in [HKEY_LOCAL_MACHINE, HKEY_CURRENT_USER] {
         for entry in subkey_names(hive, UNINSTALL_KEY) {
             let entry_key = format!("{UNINSTALL_KEY}\\{entry}");
@@ -126,14 +158,18 @@ fn chatgpt_offline_install_versions() -> Vec<String> {
                 continue;
             };
             let publisher = registry_string(hive, &entry_key, "Publisher").unwrap_or_default();
-            if let Some(version) =
-                chatgpt_offline_install_version(&display_name, &publisher, &display_version)
-            {
-                versions.push(version);
+            let install_location = registry_string(hive, &entry_key, "InstallLocation");
+            if let Some(installation) = match_offline_chatgpt_install(
+                &display_name,
+                &publisher,
+                &display_version,
+                install_location.as_deref(),
+            ) {
+                installations.push(installation);
             }
         }
     }
-    versions
+    installations
 }
 
 #[cfg(windows)]
@@ -159,6 +195,33 @@ pub(crate) fn chatgpt_offline_install_version(
     (display_name.starts_with(CHATGPT_UNINSTALL_NAME_PREFIX)
         && publisher.eq_ignore_ascii_case(CHATGPT_UNINSTALL_PUBLISHER))
     .then(|| display_version.to_string())
+}
+
+pub(crate) fn match_offline_chatgpt_install(
+    display_name: &str,
+    publisher: &str,
+    display_version: &str,
+    install_location: Option<&str>,
+) -> Option<OfflineChatgptInstall> {
+    let version = chatgpt_offline_install_version(display_name, publisher, display_version)?;
+    Some(OfflineChatgptInstall {
+        version,
+        install_location: install_location
+            .map(str::trim)
+            .map(|location| location.trim_matches('"').trim())
+            .filter(|location| !location.is_empty())
+            .map(PathBuf::from),
+    })
+}
+
+#[cfg(not(windows))]
+pub(crate) fn match_offline_chatgpt_install(
+    _display_name: &str,
+    _publisher: &str,
+    _display_version: &str,
+    _install_location: Option<&str>,
+) -> Option<OfflineChatgptInstall> {
+    None
 }
 
 #[cfg(windows)]

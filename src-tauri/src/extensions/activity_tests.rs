@@ -32,6 +32,25 @@ fn exclusive_lease_requires_all_readers_to_finish() {
 }
 
 #[test]
+fn exclusive_wait_resumes_after_another_write_lease_is_released() {
+    block_on(async {
+        let activity = ExtensionActivity::default();
+        let first = activity.try_exclusive().expect("first write lease");
+        let mut waiting = Box::pin(activity.exclusive());
+
+        assert!(
+            tokio::time::timeout(Duration::from_millis(50), &mut waiting)
+                .await
+                .is_err()
+        );
+        drop(first);
+        let _second = tokio::time::timeout(Duration::from_secs(1), &mut waiting)
+            .await
+            .expect("the next write lease continues after release");
+    });
+}
+
+#[test]
 fn activity_changes_are_not_lost_before_the_coordinator_waits() {
     block_on(async {
         let activity = ExtensionActivity::default();

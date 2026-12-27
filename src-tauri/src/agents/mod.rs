@@ -18,7 +18,10 @@ pub use model::{
     AgentItemSource, AgentStatus,
 };
 
+pub(crate) use discovery::{chatgpt_desktop_install_state, ChatgptDesktopInstall};
 pub(crate) use discovery::{chatgpt_desktop_version, command_client_version, command_path};
+#[cfg(test)]
+pub(crate) use discovery::{match_offline_chatgpt_install, OfflineChatgptInstall};
 pub(crate) use integrations::codex::{
     mcp_manifest_fingerprint as codex_mcp_manifest_fingerprint,
     mcp_server_exists as codex_mcp_server_exists,

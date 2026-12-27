@@ -1,5 +1,6 @@
 use tauri::Manager;
 
+pub mod agent_update;
 pub mod state;
 pub mod update;
 
@@ -21,6 +22,7 @@ pub fn run() {
             update::client_update_install,
             update::client_update_defer,
             update::client_update_workspace_state,
+            agent_update::agent_install_status,
             crate::commands::settings::relay_settings_get,
             crate::commands::settings::relay_settings_save,
             crate::commands::settings::relay_settings_connect,
@@ -92,6 +94,8 @@ pub fn run() {
             }
             crate::preferences::tray::install(app.handle())?;
             crate::extensions::spawn_update_checks(app.handle().clone());
+            let agent_install = agent_update::start(app.handle().clone());
+            app.manage(agent_install);
             // 静默启动的更新失败不能让用户停在无窗口状态；失败时至少显示主窗口。
             if !start_silently || startup_failed {
                 crate::preferences::tray::show_main_window(app.handle());

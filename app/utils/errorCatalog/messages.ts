@@ -75,6 +75,9 @@ export const errorMessages: Record<string, ErrorCopy> = {
   client_update_unavailable: {
     message: () => "服务端当前没有可用的客户端更新包。",
   },
+  agent_update_unavailable: {
+    message: () => "服务端当前没有可用的智能体安装包。",
+  },
   extension_catalog_unavailable: {
     message: () => "扩展目录暂时不可用。",
   },
@@ -226,6 +229,24 @@ export const errorMessages: Record<string, ErrorCopy> = {
   },
   invalid_client_update: {
     message: () => "客户端更新包不合法。",
+  },
+  agent_update_invalid: {
+    message: () => "智能体更新包信息不合法。",
+  },
+  agent_update_unsupported_platform: {
+    message: () => "智能体自动更新只支持 Windows。",
+  },
+  agent_update_process_check_failed: {
+    message: () => "无法检查智能体安装目录下的进程，稍后会重试。",
+  },
+  agent_update_install_failed: {
+    message: () => "智能体静默安装未完成，稍后会重试。",
+  },
+  agent_update_storage_error: {
+    message: () => "智能体安装包在本地保存失败。",
+  },
+  download_storage_error: {
+    message: () => "下载内容在本地写入失败。",
   },
   invalid_relay_url: {
     message: () => "服务地址必须是 HTTP 或 HTTPS 链接。",
