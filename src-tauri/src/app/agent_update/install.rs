@@ -9,7 +9,7 @@ pub(super) fn installer_arguments() -> Vec<&'static str> {
     vec!["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"]
 }
 
-#[cfg(windows)]
+#[cfg(all(windows, test))]
 pub(super) fn path_is_within_install_dir(process_path: &Path, install_dir: &Path) -> bool {
     normalize_path(install_dir).is_some_and(|install_dir| {
         normalize_path(process_path)
@@ -19,11 +19,15 @@ pub(super) fn path_is_within_install_dir(process_path: &Path, install_dir: &Path
 
 #[cfg(windows)]
 fn normalize_path(path: &Path) -> Option<PathBuf> {
-    let text = path.to_string_lossy().replace('/', "\\");
-    let text = text
-        .strip_prefix(r"\\?\")
-        .unwrap_or(&text)
-        .trim_end_matches('\\');
+    // 注册表安装路径可能是 junction、符号链接或 8.3 短名，进程镜像路径却是解析后的真实路径；
+    // 先取最终路径再比较，否则同一目录会被判成两个不同位置。
+    let resolved = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let text = resolved.to_string_lossy().replace('/', "\\");
+    let text = match text.strip_prefix(r"\\?\UNC\") {
+        Some(rest) => format!(r"\\{rest}"),
+        None => text.strip_prefix(r"\\?\").unwrap_or(&text).to_string(),
+    };
+    let text = text.trim_end_matches('\\');
     (!text.is_empty()).then(|| PathBuf::from(text.to_lowercase()))
 }
 
@@ -84,6 +88,9 @@ fn install_directory_has_process_impl(install_dir: &Path) -> Result<bool, Client
         )
     })?;
     let _snapshot = Handle(snapshot);
+    let Some(install_dir) = normalize_path(install_dir) else {
+        return Ok(false);
+    };
     let mut entry = PROCESSENTRY32W {
         dwSize: std::mem::size_of::<PROCESSENTRY32W>() as u32,
         ..Default::default()
@@ -93,7 +100,8 @@ fn install_directory_has_process_impl(install_dir: &Path) -> Result<bool, Client
     }
     loop {
         if process_path(entry.th32ProcessID)
-            .is_some_and(|process_path| path_is_within_install_dir(&process_path, install_dir))
+            .and_then(|process_path| normalize_path(&process_path))
+            .is_some_and(|process_path| process_path.starts_with(&install_dir))
         {
             return Ok(true);
         }
