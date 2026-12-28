@@ -53,6 +53,7 @@ const displayStatus = computed(
   display: grid;
   width: 100%;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: end;
   gap: 2px;
 }
@@ -69,18 +70,26 @@ const displayStatus = computed(
 }
 
 .agent-identity__name {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   color: var(--st-text-primary);
   font-size: var(--text-sm);
   font-weight: 600;
   line-height: 1.3;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .agent-identity__status {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
   color: var(--st-text-muted);
   font-size: var(--text-xs);
   font-variant-numeric: tabular-nums;
   line-height: 1.2;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 

@@ -226,6 +226,25 @@ test("智能体空状态统一使用托盘图标", () => {
   expect(rules).toContain("当前没有已安装的规则");
 });
 
+test("智能体身份长文本在固定列宽内省略显示", () => {
+  const agentIdentity = source("components/agents/AgentIdentity.vue");
+  const textRule =
+    agentIdentity.match(/\.agent-identity__text \{([\s\S]*?)\}/)?.[1] ?? "";
+
+  expect(textRule).toContain("grid-template-columns: minmax(0, 1fr);");
+  for (const field of ["name", "status"]) {
+    const rule =
+      agentIdentity.match(
+        new RegExp(`\\.agent-identity__${field} \\{([\\s\\S]*?)\\}`),
+      )?.[1] ?? "";
+    expect(rule).toContain("min-width: 0;");
+    expect(rule).toContain("max-width: 100%;");
+    expect(rule).toContain("overflow: hidden;");
+    expect(rule).toContain("text-overflow: ellipsis;");
+    expect(rule).toContain("white-space: nowrap;");
+  }
+});
+
 test("规则预览使用与列表一致的面板背景", () => {
   const rulesPreview = source("components/agents/workspace/RulesPreview.vue");
 
